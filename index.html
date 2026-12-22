@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sonic Coin Rush</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">⚡</span>
+        <h1>SONIC <span>COIN RUSH</span></h1>
+      </div>
+      <div class="top-controls">
+        <div class="bank-badge" title="Your saved Coin Bank for the Shop">
+          <span class="mini-coin">●</span>
+          <span id="bankTopCount">0</span>
+        </div>
+        <button id="shopBtn" class="icon-btn shop-top-btn" title="Open Shop (B)">🛒 Shop</button>
+        <button id="pauseBtn" class="icon-btn" title="Pause (P)">⏸ Pause</button>
+        <button id="muteBtn" class="icon-btn" title="Toggle Sound (M)">🔊 Sound</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Sonic Coin Rush Game"></canvas>
+
+      <!-- Live HUD -->
+      <div class="hud" id="hud">
+        <div class="hud-left">
+          <div class="stat-pill coins-pill" id="coinsPill">
+            <span class="coin-icon">●</span>
+            <div>
+              <span class="label">COINS</span>
+              <span class="value" id="coinCount">0</span>
+            </div>
+          </div>
+          <div class="stat-pill">
+            <div>
+              <span class="label">SCORE</span>
+              <span class="value" id="scoreCount">0</span>
+            </div>
+          </div>
+          <div class="stat-pill best-pill">
+            <div>
+              <span class="label">BEST</span>
+              <span class="value" id="bestCount">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="zone-pill" id="zonePill">ZONE 1 · GREEN HILL</div>
+          <div class="goal-meter" id="goalBar">
+            <span id="goalLabel">🏁 TO FINAL BOSS 0%</span>
+            <div class="bar-track goal-track"><div class="bar-fill goal-fill" id="goalFill"></div></div>
+          </div>
+          <div class="super-meter" id="superMeterBar">
+            <span id="superMeterLabel">⚡ POWER READY [E]</span>
+            <div class="bar-track super-track"><div class="bar-fill super-fill" id="superMeterFill"></div></div>
+          </div>
+          <div class="powerup-bar hidden" id="powerupBar">
+            <span id="powerupLabel">🧲 MAGNET</span>
+            <div class="bar-track"><div class="bar-fill" id="powerupFill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Storyline Chapter Banner -->
+      <div class="story-banner hidden" id="storyBanner">
+        <div class="story-badge" id="storyChapter">CHAPTER 1 · GREEN HILL</div>
+        <div class="story-line"><strong id="storySpeaker">⚡ Sonic:</strong> <span id="storyText">Dr. Eggman stole the Chaos Coins!</span></div>
+      </div>
+
+      <!-- Danger warning when at 0 coins -->
+      <div class="danger-banner hidden" id="dangerBanner">⚠ 0 COINS — GRAB A COIN FOR PROTECTION!</div>
+
+      <!-- Start Screen Overlay -->
+      <div class="overlay" id="startOverlay">
+        <div class="card">
+          <div class="logo-ring">
+            <div class="logo-title">SONIC</div>
+            <div class="logo-sub">COIN RUSH</div>
+          </div>
+          <p class="tagline">Outrun Dr. Eggman in his Egg Mobile! Collect golden coins, hit boost pads, bounce on springs, and smash robot badniks!</p>
+
+          <div class="controls-grid">
+            <div class="control-item"><kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> <span>Jump &amp; Double Jump</span></div>
+            <div class="control-item"><kbd>↓</kbd> / <kbd>S</kbd> <span>Spin Roll &amp; Fast Fall</span></div>
+            <div class="control-item"><kbd>E</kbd> / <kbd>Shift</kbd> <span>Movie Super Power!</span> &nbsp; <kbd>B</kbd> <span>Shop</span></div>
+          </div>
+
+          <div class="tips-box">
+            <strong>Pro Tips:</strong> Jump onto robots or spin-roll to smash them for bonus points! Holding coins protects you from getting hit—just grab them back if they scatter!
+          </div>
+
+          <div class="runner-tag" id="activeRunnerTag">Runner: ⚡ Sonic</div>
+          <div class="btn-row">
+            <button id="startBtn" class="primary-btn">▶ PLAY NOW</button>
+            <button id="storyIntroBtn" class="secondary-btn">📖 STORY</button>
+            <button id="startShopBtn" class="shop-btn">🛒 SHOP</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comic Story Prologue Overlay -->
+      <div class="overlay hidden" id="storyOverlay">
+        <div class="card story-card">
+          <div class="victory-crown">📖 STORY MODE · THE GREAT COIN HEIST</div>
+          <h2 class="story-heading">SAVE GREEN HILL!</h2>
+          <div class="comic-panels">
+            <div class="comic-panel">
+              <div class="comic-art">🌴🪙✨</div>
+              <h3>1. Peaceful Green Hill</h3>
+              <p>The Golden Chaos Coins kept Green Hill bright and fast—until a dark shadow crossed the sky.</p>
+            </div>
+            <div class="comic-panel">
+              <div class="comic-art">🥚🤖💥</div>
+              <h3>2. Dr. Eggman's Heist!</h3>
+              <p>"HAHAHA! I'll scoop up every Chaos Coin and scatter my robots across the land! Catch me if you can!"</p>
+            </div>
+            <div class="comic-panel">
+              <div class="comic-art" id="storyHeroArt">⚡🏁🔥</div>
+              <h3 id="storyHeroTitle">3. To the Starting Line!</h3>
+              <p id="storyHeroLine">Sonic steps up to the Starting Line: "Not on my watch, Egghead! Let's take back the coins and stop you!"</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="storyGoBtn" class="primary-btn">🏁 TO THE STARTING LINE!</button>
+            <button id="storyCloseBtn" class="secondary-btn">← BACK</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="card compact">
+          <h2>PAUSED</h2>
+          <p class="tagline">Take a breather—your runner is ready when you are.</p>
+          <div class="btn-row">
+            <button id="resumeBtn" class="primary-btn">▶ RESUME</button>
+            <button id="pauseShopBtn" class="shop-btn">🛒 SHOP</button>
+            <button id="restartFromPauseBtn" class="secondary-btn">↻ RESTART</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div class="overlay hidden" id="gameOverOverlay">
+        <div class="card compact">
+          <h2 class="gameover-title">RUN COMPLETE!</h2>
+          <p class="gameover-reason" id="gameOverReason">You ran out of coins!</p>
+          <div class="summary-grid">
+            <div class="summary-box">
+              <span class="label">SCORE</span>
+              <span class="big-val" id="finalScore">0</span>
+            </div>
+            <div class="summary-box">
+              <span class="label">COINS EARNED</span>
+              <span class="big-val gold" id="finalCoins">0</span>
+            </div>
+            <div class="summary-box">
+              <span class="label">COIN BANK</span>
+              <span class="big-val gold" id="finalBank">0</span>
+            </div>
+            <div class="summary-box">
+              <span class="label">BEST SCORE</span>
+              <span class="big-val cyan" id="finalBest">0</span>
+            </div>
+          </div>
+          <div class="new-record hidden" id="newRecordBadge">🏆 NEW HIGH SCORE!</div>
+          <div class="btn-row">
+            <button id="playAgainBtn" class="primary-btn">↻ PLAY AGAIN</button>
+            <button id="gameOverShopBtn" class="shop-btn">🛒 SHOP</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory Ending Overlay -->
+      <div class="overlay hidden" id="victoryOverlay">
+        <div class="card victory-card">
+          <div class="victory-crown">🏆 ZONE CLEAR · ENDING 🏆</div>
+          <h2 class="victory-title">DR. EGGMAN DEFEATED!</h2>
+          <p class="victory-story" id="victoryStory">Sonic outran Dr. Eggman, smashed the Egg Mobile, and saved Green Hill!</p>
+          <div class="victory-bonus">+150 VICTORY BONUS COINS ADDED TO BANK!</div>
+          <div class="summary-grid">
+            <div class="summary-box">
+              <span class="label">FINAL SCORE</span>
+              <span class="big-val" id="victoryScore">0</span>
+            </div>
+            <div class="summary-box">
+              <span class="label">COINS EARNED</span>
+              <span class="big-val gold" id="victoryCoins">0</span>
+            </div>
+            <div class="summary-box">
+              <span class="label">COIN BANK</span>
+              <span class="big-val gold" id="victoryBank">0</span>
+            </div>
+            <div class="summary-box">
+              <span class="label">TOTAL VICTORIES</span>
+              <span class="big-val cyan" id="victoryWins">1</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="continueEndlessBtn" class="primary-btn">🚀 KEEP RUNNING (ENDLESS)</button>
+            <button id="victoryShopBtn" class="shop-btn">🛒 SHOP</button>
+            <button id="victoryPlayAgainBtn" class="secondary-btn">↻ NEW STORY</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coin Shop Overlay -->
+      <div class="overlay hidden" id="shopOverlay">
+        <div class="card shop-card">
+          <div class="shop-header">
+            <div>
+              <h2 class="shop-title">🛒 COIN SHOP</h2>
+              <p class="shop-subtitle">Unlock Sonic's friends &amp; power up your speed!</p>
+            </div>
+            <div class="shop-header-right">
+              <div class="shop-wallet">
+                <span class="mini-coin">●</span>
+                <span id="shopBankCount">0</span>
+              </div>
+              <button id="closeShopBtn" class="icon-btn">✕ Close</button>
+            </div>
+          </div>
+
+          <div class="shop-tabs">
+            <button id="tabChars" class="shop-tab active">⚡ Sonic &amp; Friends (10)</button>
+            <button id="tabUpgrades" class="shop-tab">🚀 Upgrades (9)</button>
+            <button id="tabTrails" class="shop-tab">🎨 Trails &amp; Crowns (6)</button>
+          </div>
+
+          <div class="shop-grid" id="shopGrid"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile / Mouse quick buttons -->
+    <footer class="bottom-bar">
+      <div class="touch-controls">
+        <button id="touchJumpBtn" class="action-btn jump-btn">⬆ JUMP (Space)</button>
+        <button id="touchRollBtn" class="action-btn roll-btn">🌀 SPIN ROLL (↓)</button>
+        <button id="touchPowerBtn" class="action-btn power-btn ready">⚡ SUPER POWER (E)</button>
+      </div>
+      <div class="hint-text">Collect coins · Hit springs · Smash robots · Grab Magnets &amp; Shields</div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
