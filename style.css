@@ -870,6 +870,19 @@ kbd {
   box-shadow: 0 0 18px rgba(56, 189, 248, 0.85);
 }
 
+.attack-btn {
+  background: rgba(71, 85, 105, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.5);
+  color: #cbd5e1;
+}
+
+.attack-btn.ready {
+  background: linear-gradient(135deg, #dc2626, #f97316);
+  border-color: #fecaca;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+}
+
 /* Goal Progress / Final Boss HP Bar */
 .goal-meter {
   display: flex;
