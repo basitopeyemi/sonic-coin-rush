@@ -793,6 +793,12 @@
     laserTimer: 0,
     laserY: GROUND_Y - 24,
     laserHitPlayer: false,
+    strikeState: "idle", // idle | windup | lunge | return
+    strikeTimer: 0,
+    strikeHitPlayer: false,
+    strikeOriginX: 78,
+    plasmaQueue: 0,
+    plasmaDelay: 0,
   };
 
   function eggmanSay(text, duration = 2.0) {
@@ -814,6 +820,7 @@
   let boostPads = [];
   let powerups = [];
   let eggBombs = [];
+  let eggShots = [];
   let particles = [];
   let popups = [];
 
@@ -886,6 +893,11 @@
     eggman.laserState = "idle";
     eggman.laserTimer = 0;
     eggman.laserHitPlayer = false;
+    eggman.strikeState = "idle";
+    eggman.strikeTimer = 0;
+    eggman.strikeHitPlayer = false;
+    eggman.plasmaQueue = 0;
+    eggman.plasmaDelay = 0;
 
     platforms = [];
     coinItems = [];
@@ -896,6 +908,7 @@
     boostPads = [];
     powerups = [];
     eggBombs = [];
+    eggShots = [];
     particles = [];
     popups = [];
 
@@ -1282,6 +1295,8 @@
     bossHp = Math.max(0, bossHp - dmg);
     eggman.hitFlashTimer = 0.85;
     eggman.laserState = "idle";
+    eggman.strikeState = "idle";
+    eggman.plasmaQueue = 0;
     pushEggman(-85);
     AudioEngine.bossHit();
     triggerShake(11, 0.32);
@@ -1312,8 +1327,11 @@
     enemies = [];
     spikes = [];
     eggBombs = [];
+    eggShots = [];
     knucklesFireball = null;
     eggman.laserState = "idle";
+    eggman.strikeState = "idle";
+    eggman.plasmaQueue = 0;
     sonic.invulnTimer = 5;
 
     eggmanBlastOff = {
@@ -2272,36 +2290,155 @@
     // Dr. Eggman pursuit & boss attacks update (skip during Ending Cutscene!)
     if (storyPhase !== "cutscene") {
     if (eggman.hitFlashTimer > 0) eggman.hitFlashTimer -= dt;
-
-    if (boostTimer > 0) {
-      pushEggman(-22 * dt);
-    } else if (eggman.laserState === "idle") {
-      // Gentle persistent chase pressure
-      pushEggman(5.0 * dt);
-    }
-    eggman.x += (eggman.targetX - eggman.x) * Math.min(1, dt * 3.5);
-
-    const desiredEggY = eggman.laserState !== "idle"
-      ? eggman.laserY
-      : Math.min(GROUND_Y - 68, Math.max(150, sonic.y - 76)) + Math.sin(worldTime * 4) * 9;
-    eggman.y += (desiredEggY - eggman.y) * Math.min(1, dt * (eggman.laserState !== "idle" ? 9 : 4.5));
-
-    const closeness = Math.max(0, (eggman.x - 115) / (eggman.maxX - 115));
-    eggman.clawReach += (closeness * 26 - eggman.clawReach) * Math.min(1, dt * 6);
-
-    // Boss attack scheduler (more counter-kickable bombs during Final Boss!)
     const bossDt = dt * enemyTimeScale;
-    if (eggman.laserState === "idle") {
+
+    if (eggman.strikeState === "idle") {
+      if (boostTimer > 0) {
+        pushEggman(-22 * dt);
+      } else if (eggman.laserState === "idle") {
+        // Gentle persistent chase pressure
+        pushEggman(5.0 * dt);
+      }
+      eggman.x += (eggman.targetX - eggman.x) * Math.min(1, dt * 3.5);
+
+      const desiredEggY = eggman.laserState !== "idle"
+        ? eggman.laserY
+        : Math.min(GROUND_Y - 68, Math.max(150, sonic.y - 76)) + Math.sin(worldTime * 4) * 9;
+      eggman.y += (desiredEggY - eggman.y) * Math.min(1, dt * (eggman.laserState !== "idle" ? 9 : 4.5));
+
+      const closeness = Math.max(0, (eggman.x - 115) / (eggman.maxX - 115));
+      eggman.clawReach += (closeness * 26 - eggman.clawReach) * Math.min(1, dt * 6);
+    } else if (eggman.strikeState === "windup") {
+      // Pull back & rev electrified claw before lunging!
+      eggman.strikeTimer -= bossDt;
+      eggman.x += (Math.max(38, eggman.strikeOriginX - 24) - eggman.x) * Math.min(1, dt * 8);
+      eggman.y += ((GROUND_Y - 36) - eggman.y) * Math.min(1, dt * 9);
+      eggman.clawReach += (36 - eggman.clawReach) * Math.min(1, dt * 10);
+      if (Math.random() < 0.6) {
+        spawnParticles(eggman.x + 48, eggman.y + 6, "#ef4444", 1, 0.5);
+      }
+      if (eggman.strikeTimer <= 0) {
+        eggman.strikeState = "lunge";
+        eggman.strikeTimer = 0.28;
+        eggman.strikeHitPlayer = false;
+        AudioEngine.boost();
+        triggerShake(5, 0.16);
+      }
+    } else if (eggman.strikeState === "lunge") {
+      // Rocket forward to strike Sonic & his friends!
+      eggman.strikeTimer -= bossDt;
+      const lungeTargetX = sonic.x + 14;
+      eggman.x += (lungeTargetX - eggman.x) * Math.min(1, bossDt * 18);
+      eggman.y += ((GROUND_Y - 34) - eggman.y) * Math.min(1, bossDt * 12);
+      eggman.clawReach = 40;
+
+      // Rocket fire trail during strike lunge
+      particles.push({
+        x: eggman.x - 36,
+        y: eggman.y + 6,
+        vx: -180,
+        vy: (Math.random() - 0.5) * 40,
+        r: 5 + Math.random() * 4,
+        color: Math.random() < 0.5 ? "#ef4444" : "#fde047",
+        life: 0.22,
+        maxLife: 0.22,
+      });
+
+      // Check direct Claw Strike collision on Sonic!
+      if (
+        !eggman.strikeHitPlayer &&
+        !sonic.homingState &&
+        Math.hypot(eggman.x + 32 - sonic.x, eggman.y + 6 - (sonic.y - 26)) < 46
+      ) {
+        eggman.strikeHitPlayer = true;
+        spawnParticles(sonic.x, sonic.y - 26, "#ef4444", 20, 1.2);
+        handlePlayerHit(`Dr. Eggman's Claw Strike knocked out ${ch.name} with 0 coins!`, true);
+      }
+
+      if (eggman.strikeTimer <= 0) {
+        eggman.strikeState = "return";
+        eggman.strikeTimer = 0.34;
+        if (!eggman.strikeHitPlayer && mode === "playing") {
+          score += 120;
+          addPopup(sonic.x, sonic.y - 72, "STRIKE DODGED! +120!", "#67e8f9");
+        }
+      }
+    } else if (eggman.strikeState === "return") {
+      eggman.strikeTimer -= dt;
+      eggman.x += (eggman.targetX - eggman.x) * Math.min(1, dt * 8);
+      eggman.y += ((GROUND_Y - 76) - eggman.y) * Math.min(1, dt * 7);
+      eggman.clawReach += (0 - eggman.clawReach) * Math.min(1, dt * 8);
+      if (eggman.strikeTimer <= 0) {
+        eggman.strikeState = "idle";
+      }
+    }
+
+    // Fire queued Plasma Energy Blasts!
+    if (eggman.plasmaQueue > 0 && eggman.hitFlashTimer <= 0) {
+      eggman.plasmaDelay -= bossDt;
+      if (eggman.plasmaDelay <= 0) {
+        eggman.plasmaQueue -= 1;
+        eggman.plasmaDelay = 0.36;
+        const shotY = eggman.plasmaQueue % 2 === 0 ? GROUND_Y - 26 : GROUND_Y - 78;
+        eggShots.push({
+          x: eggman.x + 36,
+          y: shotY,
+          vx: 420 + (bossHp <= 4 ? 70 : 0),
+          life: 3.0,
+        });
+        AudioEngine.laserFire();
+        spawnParticles(eggman.x + 36, shotY, "#f97316", 8, 0.7);
+      }
+    }
+
+    // Update Eggman Plasma Energy Blasts
+    for (let i = eggShots.length - 1; i >= 0; i--) {
+      const sh = eggShots[i];
+      sh.life -= bossDt;
+      sh.x += sh.vx * bossDt;
+
+      if (!sonic.homingState && Math.hypot(sh.x - sonic.x, sh.y - (sonic.y - 26)) < 30) {
+        eggShots.splice(i, 1);
+        if (superActive) {
+          spawnParticles(sh.x, sh.y, ch.trail, 12, 0.9);
+          addPopup(sh.x, sh.y - 18, "BLOCKED!", ch.trail);
+        } else {
+          spawnParticles(sh.x, sh.y, "#ef4444", 16, 1.0);
+          handlePlayerHit(`Dr. Eggman's Plasma Blast hit ${ch.name} with 0 coins!`, true);
+        }
+        continue;
+      }
+      if (sh.x > W + 40 || sh.life <= 0) {
+        eggShots.splice(i, 1);
+      }
+    }
+
+    // Boss attack scheduler (4 attacks: Claw Lunge Strike, Plasma Blasts, Bouncing Bombs, Egg Laser!)
+    if (eggman.laserState === "idle" && eggman.strikeState === "idle" && eggman.plasmaQueue === 0) {
       eggman.attackTimer -= bossDt;
       if (eggman.attackTimer <= 0 && eggman.hitFlashTimer <= 0) {
-        const nextDelay = storyPhase === "boss"
-          ? 2.6 + Math.random() * 1.2
-          : Math.max(4.6, 7.2 - zoneIndex * 0.8) + Math.random() * 2.2;
+        const enraged = bossHp <= 4 || storyPhase === "boss";
+        const nextDelay = enraged
+          ? 2.4 + Math.random() * 1.1
+          : Math.max(3.6, 5.4 - zoneIndex * 0.6) + Math.random() * 1.6;
         eggman.attackTimer = nextDelay;
 
-        const bombChance = storyPhase === "boss" ? 0.72 : 0.56;
-        if (Math.random() < bombChance) {
-          // Attack 1: Lob a bouncing Egg Bomb ahead of Sonic!
+        const roll = Math.random();
+        if (roll < 0.30) {
+          // Attack 1: Direct Claw Lunge Strike at Sonic!
+          eggman.strikeState = "windup";
+          eggman.strikeTimer = 0.68;
+          eggman.strikeOriginX = eggman.x;
+          AudioEngine.laserCharge();
+          eggmanSay("CLAW STRIKE! JUMP!", 1.5);
+          addPopup(eggman.x + 55, eggman.y - 44, "⚠ EGGMAN STRIKE!", "#ef4444");
+        } else if (roll < 0.54) {
+          // Attack 2: Rapid Plasma Energy Blasts!
+          eggman.plasmaQueue = enraged ? 3 : 2;
+          eggman.plasmaDelay = 0.15;
+          eggmanSay("EAT PLASMA!", 1.6);
+        } else if (roll < 0.80) {
+          // Attack 3: Lob a bouncing Counter-Kickable Egg Bomb!
           eggBombs.push({
             x: eggman.x + 28,
             y: eggman.y - 8,
@@ -2316,7 +2453,7 @@
           eggmanSay("CATCH THIS BOMB!", 1.8);
           spawnParticles(eggman.x + 30, eggman.y - 6, "#fb923c", 8, 0.7);
         } else {
-          // Attack 2: Charge up the Egg Laser!
+          // Attack 4: Charge up the Egg Laser!
           const lowBeam = Math.random() < 0.62;
           eggman.laserState = "charging";
           eggman.laserTimer = 1.25;
@@ -2468,8 +2605,8 @@
       });
     }
 
-    // Check if Eggman catches up to Sonic (if spinning/jumping, Sonic bounces off & damages Eggman!)
-    if (eggman.x >= sonic.x - 42 && sonic.invulnTimer <= 0 && !sonic.homingState) {
+    // Check if Eggman catches up to Sonic (skip during active Claw Lunge which has its own strike check!)
+    if (eggman.strikeState === "idle" && eggman.x >= sonic.x - 42 && sonic.invulnTimer <= 0 && !sonic.homingState) {
       if (sonicBall || boostTimer > 0 || superActive) {
         sonic.vy = -520;
         sonic.invulnTimer = 0.8;
@@ -3683,6 +3820,50 @@
   }
 
   function drawBossAttacks() {
+    // 0. Eggman Claw Lunge Strike warning lane & electric aura!
+    if (eggman.strikeState === "windup" || eggman.strikeState === "lunge") {
+      ctx.save();
+      const pulse = 0.45 + 0.45 * Math.sin(worldTime * 36);
+      if (eggman.strikeState === "windup") {
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.18 + pulse * 0.16})`;
+        ctx.fillRect(eggman.x + 28, GROUND_Y - 58, sonic.x - eggman.x + 42, 48);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 6]);
+        ctx.strokeRect(eggman.x + 28, GROUND_Y - 58, sonic.x - eggman.x + 42, 48);
+        ctx.setLineDash([]);
+      } else {
+        // Electrified strike aura around the lunging claw
+        const cx = eggman.x + 48;
+        const cy = eggman.y + 8;
+        ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+        ctx.fill();
+        drawJaggedBolt(cx - 18, cy - 14, cx + 22, cy + 14, "#fde047", 2.8);
+      }
+      ctx.restore();
+    }
+
+    // 0b. Eggman Plasma Energy Blasts!
+    for (const sh of eggShots) {
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.fillStyle = "rgba(239, 68, 68, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(-6, 0, 22, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fef9c3";
+      ctx.beginPath();
+      ctx.ellipse(3, 0, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // 1. Egg Laser (charging warning line or active blazing beam!)
     if (eggman.laserState === "charging") {
       const startX = eggman.x + 34;
