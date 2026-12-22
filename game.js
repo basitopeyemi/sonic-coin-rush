@@ -1,0 +1,4551 @@
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const W = 960;
+  const H = 540;
+  const GROUND_Y = 442;
+  const GRAVITY = 2150;
+
+  // UI elements
+  const coinCountEl = document.getElementById("coinCount");
+  const coinsPillEl = document.getElementById("coinsPill");
+  const scoreCountEl = document.getElementById("scoreCount");
+  const bestCountEl = document.getElementById("bestCount");
+  const zonePillEl = document.getElementById("zonePill");
+  const powerupBarEl = document.getElementById("powerupBar");
+  const powerupLabelEl = document.getElementById("powerupLabel");
+  const powerupFillEl = document.getElementById("powerupFill");
+  const dangerBannerEl = document.getElementById("dangerBanner");
+
+  const startOverlay = document.getElementById("startOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const victoryOverlay = document.getElementById("victoryOverlay");
+  const storyOverlay = document.getElementById("storyOverlay");
+
+  const storyBannerEl = document.getElementById("storyBanner");
+  const storyChapterEl = document.getElementById("storyChapter");
+  const storySpeakerEl = document.getElementById("storySpeaker");
+  const storyTextEl = document.getElementById("storyText");
+  const storyIntroBtn = document.getElementById("storyIntroBtn");
+  const storyGoBtn = document.getElementById("storyGoBtn");
+  const storyCloseBtn = document.getElementById("storyCloseBtn");
+  const storyHeroArtEl = document.getElementById("storyHeroArt");
+  const storyHeroTitleEl = document.getElementById("storyHeroTitle");
+  const storyHeroLineEl = document.getElementById("storyHeroLine");
+
+  const goalBarEl = document.getElementById("goalBar");
+  const goalLabelEl = document.getElementById("goalLabel");
+  const goalFillEl = document.getElementById("goalFill");
+
+  const victoryStoryEl = document.getElementById("victoryStory");
+  const victoryScoreEl = document.getElementById("victoryScore");
+  const victoryCoinsEl = document.getElementById("victoryCoins");
+  const victoryBankEl = document.getElementById("victoryBank");
+  const victoryWinsEl = document.getElementById("victoryWins");
+  const continueEndlessBtn = document.getElementById("continueEndlessBtn");
+  const victoryShopBtn = document.getElementById("victoryShopBtn");
+  const victoryPlayAgainBtn = document.getElementById("victoryPlayAgainBtn");
+
+  const finalScoreEl = document.getElementById("finalScore");
+  const finalCoinsEl = document.getElementById("finalCoins");
+  const finalBankEl = document.getElementById("finalBank");
+  const finalBestEl = document.getElementById("finalBest");
+  const gameOverReasonEl = document.getElementById("gameOverReason");
+  const newRecordBadge = document.getElementById("newRecordBadge");
+
+  const bankTopCountEl = document.getElementById("bankTopCount");
+  const shopBankCountEl = document.getElementById("shopBankCount");
+  const activeRunnerTagEl = document.getElementById("activeRunnerTag");
+  const superMeterBarEl = document.getElementById("superMeterBar");
+  const superMeterLabelEl = document.getElementById("superMeterLabel");
+  const superMeterFillEl = document.getElementById("superMeterFill");
+  const shopOverlay = document.getElementById("shopOverlay");
+  const shopGridEl = document.getElementById("shopGrid");
+  const shopBtn = document.getElementById("shopBtn");
+  const startShopBtn = document.getElementById("startShopBtn");
+  const pauseShopBtn = document.getElementById("pauseShopBtn");
+  const gameOverShopBtn = document.getElementById("gameOverShopBtn");
+  const closeShopBtn = document.getElementById("closeShopBtn");
+  const tabCharsBtn = document.getElementById("tabChars");
+  const tabUpgradesBtn = document.getElementById("tabUpgrades");
+  const tabTrailsBtn = document.getElementById("tabTrails");
+
+  const startBtn = document.getElementById("startBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
+  const playAgainBtn = document.getElementById("playAgainBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const touchJumpBtn = document.getElementById("touchJumpBtn");
+  const touchRollBtn = document.getElementById("touchRollBtn");
+  const touchPowerBtn = document.getElementById("touchPowerBtn");
+
+  // Zones (change sky & vibe as player progresses!)
+  const ZONES = [
+    {
+      name: "ZONE 1 · GREEN HILL",
+      skyTop: "#1565d8",
+      skyMid: "#38bdf8",
+      skyBot: "#bae6fd",
+      mountainFar: "#2563eb",
+      mountainNear: "#166534",
+      hillAccent: "#22c55e",
+      ocean: "#0284c7",
+      grassTop: "#22c55e",
+      grassEdge: "#15803d",
+      dirtA: "#b45309",
+      dirtB: "#d97706",
+      stars: false,
+    },
+    {
+      name: "ZONE 2 · SUNSET CANYON",
+      skyTop: "#7c2d12",
+      skyMid: "#ea580c",
+      skyBot: "#fde68a",
+      mountainFar: "#9a3412",
+      mountainNear: "#78350f",
+      hillAccent: "#f59e0b",
+      ocean: "#c2410c",
+      grassTop: "#84cc16",
+      grassEdge: "#4d7c0f",
+      dirtA: "#9a3412",
+      dirtB: "#c2410c",
+      stars: false,
+    },
+    {
+      name: "ZONE 3 · STARLIGHT ZONE",
+      skyTop: "#090d29",
+      skyMid: "#1e1b4b",
+      skyBot: "#312e81",
+      mountainFar: "#1e3a8a",
+      mountainNear: "#0f172a",
+      hillAccent: "#38bdf8",
+      ocean: "#1d4ed8",
+      grassTop: "#06b6d4",
+      grassEdge: "#0e7490",
+      dirtA: "#334155",
+      dirtB: "#475569",
+      stars: true,
+    },
+  ];
+
+  // Retro Web Audio Synthesizer (zero external files)
+  const AudioEngine = {
+    ctx: null,
+    muted: false,
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+    tone(freq, endFreq, duration, type, volume, delay = 0) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    },
+    coin() {
+      this.tone(988, 988, 0.07, "square", 0.09, 0);
+      this.tone(1318, 1396, 0.16, "triangle", 0.12, 0.055);
+    },
+    jump(isDouble) {
+      if (isDouble) {
+        this.tone(360, 880, 0.16, "sine", 0.13);
+      } else {
+        this.tone(240, 620, 0.15, "square", 0.08);
+      }
+    },
+    roll() {
+      this.tone(260, 140, 0.12, "sawtooth", 0.07);
+    },
+    spring() {
+      this.tone(220, 920, 0.25, "sine", 0.14);
+      this.tone(330, 1180, 0.22, "triangle", 0.09, 0.04);
+    },
+    boost() {
+      this.tone(320, 1240, 0.26, "sawtooth", 0.08);
+      this.tone(480, 1600, 0.22, "triangle", 0.09, 0.05);
+    },
+    enemyPop() {
+      this.tone(520, 160, 0.11, "square", 0.11);
+      this.tone(660, 990, 0.14, "triangle", 0.11, 0.05);
+    },
+    powerup() {
+      this.tone(523, 523, 0.09, "triangle", 0.12, 0);
+      this.tone(659, 659, 0.09, "triangle", 0.12, 0.07);
+      this.tone(784, 1046, 0.18, "triangle", 0.13, 0.14);
+    },
+    ringScatter() {
+      for (let i = 0; i < 6; i++) {
+        this.tone(1200 - i * 80, 720, 0.11, "triangle", 0.08, i * 0.045);
+      }
+    },
+    shieldBreak() {
+      this.tone(420, 110, 0.24, "sawtooth", 0.11);
+    },
+    zoneUp() {
+      this.tone(523, 523, 0.1, "square", 0.08, 0);
+      this.tone(659, 659, 0.1, "square", 0.08, 0.09);
+      this.tone(784, 784, 0.1, "square", 0.08, 0.18);
+      this.tone(1046, 1046, 0.26, "square", 0.09, 0.27);
+    },
+    gameOver() {
+      this.tone(440, 392, 0.18, "sawtooth", 0.1, 0);
+      this.tone(370, 311, 0.18, "sawtooth", 0.1, 0.18);
+      this.tone(294, 185, 0.38, "sawtooth", 0.11, 0.36);
+    },
+    bombThrow() {
+      this.tone(260, 520, 0.16, "triangle", 0.1);
+      this.tone(420, 200, 0.18, "sine", 0.08, 0.1);
+    },
+    bombReflect() {
+      this.tone(540, 1280, 0.14, "square", 0.11);
+      this.tone(880, 1560, 0.14, "triangle", 0.1, 0.04);
+    },
+    bossHit() {
+      this.tone(180, 55, 0.32, "sawtooth", 0.15);
+      this.tone(360, 90, 0.24, "square", 0.11, 0.03);
+      this.tone(660, 990, 0.16, "triangle", 0.1, 0.14);
+    },
+    laserCharge() {
+      this.tone(240, 960, 0.55, "sine", 0.09);
+      this.tone(360, 1240, 0.45, "triangle", 0.06, 0.35);
+    },
+    laserFire() {
+      this.tone(920, 180, 0.32, "sawtooth", 0.13);
+      this.tone(640, 140, 0.28, "square", 0.09, 0.02);
+    },
+    superPower(charId) {
+      if (charId === "sonic") {
+        this.tone(420, 1480, 0.28, "sawtooth", 0.11);
+        this.tone(840, 2200, 0.25, "square", 0.08, 0.07);
+        this.tone(620, 1800, 0.26, "triangle", 0.1, 0.14);
+      } else if (charId === "tails") {
+        this.tone(440, 880, 0.16, "triangle", 0.11, 0);
+        this.tone(554, 1108, 0.18, "triangle", 0.11, 0.08);
+        this.tone(659, 1318, 0.24, "sine", 0.12, 0.16);
+      } else if (charId === "knuckles") {
+        this.tone(180, 65, 0.34, "sawtooth", 0.15, 0);
+        this.tone(320, 110, 0.28, "square", 0.11, 0.06);
+        this.tone(520, 260, 0.22, "sawtooth", 0.09, 0.14);
+      } else if (charId === "shadow") {
+        this.tone(680, 110, 0.42, "sawtooth", 0.13, 0);
+        this.tone(340, 70, 0.46, "sine", 0.15, 0.05);
+        this.tone(1040, 520, 0.22, "triangle", 0.09, 0.2);
+      } else {
+        this.tone(523, 1046, 0.24, "triangle", 0.12, 0);
+        this.tone(659, 1318, 0.24, "triangle", 0.12, 0.07);
+        this.tone(784, 1568, 0.28, "triangle", 0.12, 0.14);
+        this.tone(1046, 2093, 0.36, "sine", 0.13, 0.21);
+      }
+    },
+    victoryFanfare() {
+      const notes = [
+        [523, 0.00, 0.12],
+        [659, 0.12, 0.12],
+        [784, 0.24, 0.12],
+        [1046, 0.38, 0.20],
+        [784, 0.60, 0.12],
+        [1046, 0.74, 0.45],
+      ];
+      for (const [f, d, len] of notes) {
+        this.tone(f, f, len, "triangle", 0.14, d);
+        this.tone(f * 0.5, f * 0.5, len, "square", 0.05, d);
+      }
+    },
+    countdownBeep(isGo) {
+      if (isGo) {
+        this.tone(880, 1175, 0.28, "square", 0.11);
+        this.tone(587, 880, 0.24, "triangle", 0.11, 0.03);
+      } else {
+        this.tone(440, 440, 0.12, "square", 0.09);
+      }
+    },
+  };
+
+  // Persistent best score & Coin Shop save data
+  let bestScore = 0;
+  try {
+    bestScore = parseInt(localStorage.getItem("sonic_coin_rush_best") || "0", 10) || 0;
+  } catch (e) {
+    bestScore = 0;
+  }
+  bestCountEl.textContent = bestScore.toLocaleString();
+
+  const CHARACTERS = [
+    {
+      id: "sonic",
+      name: "Sonic",
+      icon: "⚡",
+      cost: 0,
+      powerName: "BLUE LIGHTNING",
+      powerDuration: 4.8,
+      swatch: "linear-gradient(135deg, #1d4ed8, #38bdf8)",
+      desc: "Movie Power: BLUE LIGHTNING OVERDRIVE — Crackling blue lightning zaps robots & bombs + supersonic speed!",
+      primary: "#1d4ed8",
+      head: "#2563eb",
+      accent: "#3b82f6",
+      trail: "#38bdf8",
+      belly: "#fed7aa",
+      muzzle: "#fed7aa",
+      eye: "#16a34a",
+      shoe: "#dc2626",
+    },
+    {
+      id: "tails",
+      name: "Tails",
+      icon: "🦊",
+      cost: 40,
+      powerName: "GADGET FLIGHT",
+      powerDuration: 5.2,
+      swatch: "linear-gradient(135deg, #ea580c, #facc15)",
+      desc: "Triple Jump! Movie Power: GADGET DRONES & FLIGHT — Fly freely while yellow drones zap robots & pull all coins!",
+      primary: "#ea580c",
+      head: "#f97316",
+      accent: "#fb923c",
+      trail: "#fde047",
+      belly: "#ffffff",
+      muzzle: "#ffffff",
+      eye: "#0284c7",
+      shoe: "#dc2626",
+    },
+    {
+      id: "amy",
+      name: "Amy Rose",
+      icon: "🔨",
+      cost: 60,
+      powerName: "PIKO HAMMER",
+      powerDuration: 5.0,
+      swatch: "linear-gradient(135deg, #db2777, #f472b6)",
+      desc: "Big Heart Power! Super Power: PIKO-PIKO HAMMER — Giant spinning hammer shockwaves smash robots, spikes & reflect bombs!",
+      primary: "#ec4899",
+      head: "#f472b6",
+      accent: "#fbcfe8",
+      trail: "#f472b6",
+      belly: "#dc2626",
+      muzzle: "#fed7aa",
+      eye: "#16a34a",
+      shoe: "#dc2626",
+    },
+    {
+      id: "knuckles",
+      name: "Knuckles",
+      icon: "🥊",
+      cost: 75,
+      powerName: "FLAMES OF DISASTER",
+      powerDuration: 4.8,
+      swatch: "linear-gradient(135deg, #991b1b, #ef4444)",
+      desc: "2x Robot Smash! Movie Power: FLAMES OF DISASTER — Fiery fists smash spikes & blast a fireball at Eggman!",
+      primary: "#b91c1c",
+      head: "#dc2626",
+      accent: "#ef4444",
+      trail: "#f87171",
+      belly: "#dc2626",
+      muzzle: "#fed7aa",
+      eye: "#7c3aed",
+      shoe: "#16a34a",
+    },
+    {
+      id: "shadow",
+      name: "Shadow",
+      icon: "🔥",
+      cost: 120,
+      powerName: "CHAOS CONTROL",
+      powerDuration: 4.8,
+      swatch: "linear-gradient(135deg, #0f172a, #dc2626)",
+      desc: "Rocket Boosts! Movie Power: CHAOS CONTROL — Slows down time for Eggman & enemies while Shadow blitzes through!",
+      primary: "#0f172a",
+      head: "#1e293b",
+      accent: "#dc2626",
+      trail: "#ef4444",
+      belly: "#ffffff",
+      muzzle: "#fed7aa",
+      eye: "#dc2626",
+      shoe: "#ffffff",
+    },
+    {
+      id: "silver",
+      name: "Silver",
+      icon: "🌀",
+      cost: 140,
+      powerName: "PSYCHOKINESIS",
+      powerDuration: 5.4,
+      swatch: "linear-gradient(135deg, #64748b, #22d3ee)",
+      desc: "Psychic Hover! Super Power: PSYCHOKINESIS — Levitate freely, pull ALL coins & hurl robots and bombs back at Eggman!",
+      primary: "#cbd5e1",
+      head: "#e2e8f0",
+      accent: "#22d3ee",
+      trail: "#22d3ee",
+      belly: "#f8fafc",
+      muzzle: "#fed7aa",
+      eye: "#eab308",
+      shoe: "#0284c7",
+    },
+    {
+      id: "blaze",
+      name: "Blaze the Cat",
+      icon: "🔥",
+      cost: 155,
+      powerName: "BURNING BLAZE",
+      powerDuration: 5.0,
+      swatch: "linear-gradient(135deg, #7e22ce, #f97316)",
+      desc: "Triple Jump + Flame Dash! Super Power: BURNING BLAZE — Swirling fire tornado blasts Eggman & burns every hazard!",
+      primary: "#9333ea",
+      head: "#a855f7",
+      accent: "#f97316",
+      trail: "#fb923c",
+      belly: "#6b21a8",
+      muzzle: "#f3e8ff",
+      eye: "#facc15",
+      shoe: "#db2777",
+    },
+    {
+      id: "metalsonic",
+      name: "Metal Sonic",
+      icon: "🤖",
+      cost: 170,
+      powerName: "MAX OVERDRIVE",
+      powerDuration: 5.0,
+      swatch: "linear-gradient(135deg, #1e3a8a, #ef4444)",
+      desc: "Turbo Jet Rival! Super Power: V. MAXIMUM OVERDRIVE — Plasma jet beams vaporize robots & rocket past Eggman!",
+      primary: "#1e3a8a",
+      head: "#1d4ed8",
+      accent: "#ef4444",
+      trail: "#38bdf8",
+      belly: "#facc15",
+      muzzle: "#94a3b8",
+      eye: "#ef4444",
+      shoe: "#dc2626",
+    },
+    {
+      id: "supersonic",
+      name: "Super Sonic",
+      icon: "✨",
+      cost: 200,
+      powerName: "CHAOS EMERALDS",
+      powerDuration: 5.6,
+      swatch: "linear-gradient(135deg, #eab308, #fef08a)",
+      desc: "Free Shield + Bonus Coins! Movie Power: 7 CHAOS EMERALDS — Golden flight, full-screen coin pull & emerald beams!",
+      primary: "#eab308",
+      head: "#facc15",
+      accent: "#fef08a",
+      trail: "#fde047",
+      belly: "#fed7aa",
+      muzzle: "#fed7aa",
+      eye: "#dc2626",
+      shoe: "#dc2626",
+    },
+    {
+      id: "hypershadow",
+      name: "Hyper Shadow",
+      icon: "💎",
+      cost: 260,
+      powerName: "CHAOS BLAST",
+      powerDuration: 5.8,
+      swatch: "linear-gradient(135deg, #facc15, #dc2626)",
+      desc: "Free Shield + 2x Coins! Super Power: CHAOS BLAST — Slows time, fires crimson Chaos Spears & pulls all coins!",
+      primary: "#fef08a",
+      head: "#fef9c3",
+      accent: "#ef4444",
+      trail: "#f97316",
+      belly: "#ffffff",
+      muzzle: "#fed7aa",
+      eye: "#ef4444",
+      shoe: "#ffffff",
+    },
+  ];
+
+  const UPGRADES = [
+    {
+      id: "speed",
+      name: "Speed Boost Shoes",
+      icon: "⚡",
+      swatch: "linear-gradient(135deg, #0284c7, #38bdf8)",
+      costs: [25, 50, 85, 130, 180],
+      desc: "Boosts running & turbo speed and helps you outrun Dr. Eggman!",
+    },
+    {
+      id: "jumpBoots",
+      name: "Super Jump Boots",
+      icon: "🦘",
+      swatch: "linear-gradient(135deg, #059669, #34d399)",
+      costs: [35, 75, 130],
+      desc: "Higher jumps! At Level 3, grants an EXTRA mid-air jump for every character!",
+    },
+    {
+      id: "magnet",
+      name: "Coin Magnet Power",
+      icon: "🧲",
+      swatch: "linear-gradient(135deg, #ca8a04, #facc15)",
+      costs: [35, 75, 130],
+      desc: "Pulls nearby coins toward you automatically & makes Magnets last longer!",
+    },
+    {
+      id: "powerCharge",
+      name: "Fast Power Charge",
+      icon: "🔋",
+      swatch: "linear-gradient(135deg, #2563eb, #a855f7)",
+      costs: [40, 85, 145],
+      desc: "Fills your Movie Super Power meter +40% faster per level!",
+    },
+    {
+      id: "shieldStart",
+      name: "Starting Shield",
+      icon: "🛡",
+      swatch: "linear-gradient(135deg, #2563eb, #67e8f9)",
+      costs: [45],
+      desc: "Always start every run protected by an energy bubble shield!",
+    },
+    {
+      id: "luckyGems",
+      name: "Lucky Mega Gems",
+      icon: "💎",
+      swatch: "linear-gradient(135deg, #06b6d4, #ec4899)",
+      costs: [50, 100, 165],
+      desc: "Spawns shiny Mega Gem coins along the track worth 5x COINS & +150 points!",
+    },
+    {
+      id: "powerTime",
+      name: "Longer Super Powers",
+      icon: "⏱",
+      swatch: "linear-gradient(135deg, #d97706, #fb7185)",
+      costs: [55, 110, 180],
+      desc: "Makes every character's Movie Super Power last +1.5 seconds longer per level!",
+    },
+    {
+      id: "coinMult",
+      name: "Coin Multiplier",
+      icon: "💰",
+      swatch: "linear-gradient(135deg, #16a34a, #4ade80)",
+      costs: [60, 120, 200],
+      desc: "Earn +1 extra coin for your Coin Bank every time you grab a coin!",
+    },
+    {
+      id: "revive",
+      name: "Second Chance Heart",
+      icon: "❤️",
+      swatch: "linear-gradient(135deg, #dc2626, #f43f5e)",
+      costs: [95],
+      desc: "Once per run, revives you with +10 rescue coins if you ever get hit at 0 coins!",
+    },
+  ];
+
+  const TRAILS = [
+    {
+      id: "default",
+      name: "Classic Trail",
+      icon: "💨",
+      cost: 0,
+      swatch: "linear-gradient(135deg, #1d4ed8, #38bdf8)",
+      desc: "Each runner's signature classic speed trail.",
+    },
+    {
+      id: "rainbow",
+      name: "Rainbow Ribbon",
+      icon: "🌈",
+      cost: 45,
+      swatch: "linear-gradient(135deg, #ef4444, #facc15, #22c55e, #3b82f6, #a855f7)",
+      desc: "Leaves a dazzling colorful rainbow trail behind your runner!",
+    },
+    {
+      id: "fire",
+      name: "Blazing Fire Trail",
+      icon: "🔥",
+      cost: 65,
+      swatch: "linear-gradient(135deg, #dc2626, #f97316, #fde047)",
+      desc: "Scorches the track with bright flames & glowing fire sparks!",
+    },
+    {
+      id: "electric",
+      name: "Lightning Sparks",
+      icon: "⚡",
+      cost: 80,
+      swatch: "linear-gradient(135deg, #0284c7, #38bdf8, #fef08a)",
+      desc: "Crackles with electric cyan-gold lightning bolts as you run!",
+    },
+    {
+      id: "galaxy",
+      name: "Galaxy Starlight",
+      icon: "🌌",
+      cost: 110,
+      swatch: "linear-gradient(135deg, #4c1d95, #a855f7, #f472b6)",
+      desc: "Leaves shimmering purple & golden cosmic stars in your wake!",
+    },
+    {
+      id: "crown",
+      name: "Royal Golden Crown",
+      icon: "👑",
+      cost: 160,
+      swatch: "linear-gradient(135deg, #ca8a04, #fde047, #ffffff)",
+      desc: "Places a floating golden crown above your runner + diamond sparkles!",
+    },
+  ];
+
+  const defaultShopData = {
+    bankCoins: 0,
+    victories: 0,
+    unlockedChars: ["sonic"],
+    selectedChar: "sonic",
+    unlockedTrails: ["default"],
+    selectedTrail: "default",
+    upgrades: {
+      speed: 0,
+      jumpBoots: 0,
+      magnet: 0,
+      powerCharge: 0,
+      shieldStart: 0,
+      luckyGems: 0,
+      powerTime: 0,
+      coinMult: 0,
+      revive: 0,
+    },
+  };
+
+  let shopData = JSON.parse(JSON.stringify(defaultShopData));
+  try {
+    const saved = JSON.parse(localStorage.getItem("sonic_coin_rush_shop_v1") || "null");
+    if (saved && typeof saved === "object") {
+      shopData.bankCoins = Number(saved.bankCoins) || 0;
+      shopData.victories = Number(saved.victories) || 0;
+      shopData.unlockedChars = Array.isArray(saved.unlockedChars) && saved.unlockedChars.length ? saved.unlockedChars : ["sonic"];
+      shopData.selectedChar = saved.selectedChar || "sonic";
+      if (!shopData.unlockedChars.includes(shopData.selectedChar)) {
+        shopData.selectedChar = "sonic";
+      }
+      shopData.unlockedTrails = Array.isArray(saved.unlockedTrails) && saved.unlockedTrails.length ? saved.unlockedTrails : ["default"];
+      shopData.selectedTrail = saved.selectedTrail || "default";
+      if (!shopData.unlockedTrails.includes(shopData.selectedTrail)) {
+        shopData.selectedTrail = "default";
+      }
+      if (saved.upgrades && typeof saved.upgrades === "object") {
+        shopData.upgrades = Object.assign({}, defaultShopData.upgrades, saved.upgrades);
+      }
+    }
+  } catch (e) {}
+
+  function saveShopData() {
+    try {
+      localStorage.setItem("sonic_coin_rush_shop_v1", JSON.stringify(shopData));
+    } catch (e) {}
+  }
+
+  function getActiveChar() {
+    return CHARACTERS.find((c) => c.id === shopData.selectedChar) || CHARACTERS[0];
+  }
+
+  function getMaxJumps() {
+    const ch = getActiveChar();
+    const base = (ch.id === "tails" || ch.id === "blaze" || ch.id === "silver") ? 3 : 2;
+    return base + (shopData.upgrades.jumpBoots >= 3 ? 1 : 0);
+  }
+
+  function getGravity() {
+    const ch = getActiveChar();
+    if (sonic.superTimer > 0 && (ch.id === "tails" || ch.id === "supersonic" || ch.id === "silver" || ch.id === "hypershadow")) {
+      return GRAVITY * 0.5;
+    }
+    if (ch.id === "tails" || ch.id === "silver") return GRAVITY * 0.84;
+    return GRAVITY;
+  }
+
+  function getSpeedBonus() {
+    const ch = getActiveChar();
+    const charBonus = (ch.id === "shadow" || ch.id === "metalsonic" || ch.id === "hypershadow") ? 35 : 0;
+    return shopData.upgrades.speed * 26 + charBonus;
+  }
+
+  function getCoinBankMultiplier() {
+    const ch = getActiveChar();
+    const charBonus = (ch.id === "supersonic" || ch.id === "hypershadow") ? 1 : 0;
+    return 1 + shopData.upgrades.coinMult + charBonus;
+  }
+
+  function makeCoin(x, y) {
+    const gemChance = (shopData.upgrades.luckyGems || 0) * 0.08;
+    const isGem = gemChance > 0 && Math.random() < gemChance;
+    return { x, y, collected: false, gem: isGem };
+  }
+
+  let activeShopTab = "chars";
+  let shopReturnMode = "menu";
+  let runBankCoinsEarned = 0;
+
+  // Story / Starting Line / Ending progression
+  const BOSS_TRIGGER_DIST = 13500;
+  const BOSS_MAX_HP = 5;
+  let storyPhase = "running"; // running | boss | cutscene | victory | endless
+  let bossHp = BOSS_MAX_HP;
+  let cutsceneTimer = 0;
+  let fireworkTimer = 0;
+  let goalPost = null;
+  let eggmanBlastOff = { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 };
+
+  let startLine = null; // { x, crossed }
+  let countdownTimer = 0;
+  let lastCountdownNum = 0;
+  let storyBannerTimer = 0;
+  let hasSeenStory = false;
+
+  function showStoryBanner(chapter, speaker, text, duration = 4.4) {
+    storyChapterEl.textContent = chapter;
+    storySpeakerEl.textContent = speaker;
+    storyTextEl.textContent = text;
+    storyBannerEl.classList.remove("hidden");
+    storyBannerTimer = duration;
+  }
+
+  function hideStoryBanner() {
+    storyBannerTimer = 0;
+    storyBannerEl.classList.add("hidden");
+  }
+
+  // Game state
+  let mode = "menu"; // menu | playing | paused | gameover | victory
+  let worldTime = 0;
+  let distance = 0;
+  let baseSpeed = 200;
+  let currentSpeed = 200;
+  let boostTimer = 0;
+  let score = 0;
+  let coins = 0;
+  let totalCoinsCollected = 0;
+  let enemiesSmashed = 0;
+  let zoneIndex = 0;
+  let shakeTimer = 0;
+  let shakeIntensity = 0;
+  let nextSpawnX = 620;
+
+  // Background stars
+  const stars = Array.from({ length: 55 }, () => ({
+    x: Math.random() * W,
+    y: 18 + Math.random() * 240,
+    r: 1 + Math.random() * 2,
+    phase: Math.random() * Math.PI * 2,
+  }));
+
+  // Sonic player
+  const sonic = {
+    x: 245,
+    y: GROUND_Y,
+    vy: 0,
+    w: 44,
+    h: 54,
+    grounded: true,
+    jumpsLeft: 2,
+    rolling: false,
+    rollTimer: 0,
+    invulnTimer: 0,
+    shield: false,
+    revivesLeft: 0,
+    magnetTimer: 0,
+    superCharge: 100,
+    superTimer: 0,
+    superMaxTime: 4.8,
+    superZapCooldown: 0,
+    runCycle: 0,
+    spinAngle: 0,
+    trail: [],
+  };
+
+  let superBolts = [];
+  let superFlashTimer = 0;
+  let superFlashColor = "#38bdf8";
+  let knucklesFireball = null;
+
+  // Dr. Eggman chaser (in his Egg Mobile!)
+  const eggman = {
+    x: 78,
+    y: GROUND_Y - 76,
+    targetX: 78,
+    minX: 52,
+    maxX: 214,
+    tauntText: "",
+    tauntTimer: 0,
+    tauntCooldown: 4.5,
+    clawReach: 0,
+    attackTimer: 5.5,
+    hitFlashTimer: 0,
+    laserState: "idle", // idle | charging | firing
+    laserTimer: 0,
+    laserY: GROUND_Y - 24,
+    laserHitPlayer: false,
+  };
+
+  function eggmanSay(text, duration = 2.0) {
+    eggman.tauntText = text;
+    eggman.tauntTimer = duration;
+  }
+
+  function pushEggman(delta) {
+    eggman.targetX = Math.max(eggman.minX, Math.min(eggman.maxX, eggman.targetX + delta));
+  }
+
+  // World entities
+  let platforms = [];
+  let coinItems = [];
+  let scatteredCoins = [];
+  let enemies = [];
+  let spikes = [];
+  let springs = [];
+  let boostPads = [];
+  let powerups = [];
+  let eggBombs = [];
+  let particles = [];
+  let popups = [];
+
+  // Input tracking
+  const keys = {
+    down: false,
+  };
+
+  function resetGame() {
+    distance = 0;
+    const startSpd = 200 + getSpeedBonus();
+    baseSpeed = startSpd;
+    currentSpeed = startSpd;
+    boostTimer = 0;
+    score = 0;
+    coins = 0;
+    totalCoinsCollected = 0;
+    runBankCoinsEarned = 0;
+    enemiesSmashed = 0;
+    zoneIndex = 0;
+    storyPhase = "running";
+    bossHp = BOSS_MAX_HP;
+    cutsceneTimer = 0;
+    fireworkTimer = 0;
+    goalPost = null;
+    eggmanBlastOff = { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 };
+    startLine = { x: 285, crossed: false };
+    countdownTimer = 0;
+    lastCountdownNum = 0;
+    hideStoryBanner();
+    shakeTimer = 0;
+    shakeIntensity = 0;
+    nextSpawnX = 560;
+
+    sonic.x = 245;
+    sonic.y = GROUND_Y;
+    sonic.vy = 0;
+    sonic.grounded = true;
+    sonic.jumpsLeft = getMaxJumps();
+    sonic.rolling = false;
+    sonic.rollTimer = 0;
+    sonic.invulnTimer = 0;
+    const activeCh = getActiveChar();
+    sonic.shield = shopData.upgrades.shieldStart > 0 || activeCh.id === "supersonic" || activeCh.id === "hypershadow";
+    sonic.revivesLeft = shopData.upgrades.revive > 0 ? 1 : 0;
+    sonic.magnetTimer = 0;
+    sonic.superCharge = 100;
+    sonic.superTimer = 0;
+    sonic.superMaxTime = activeCh.powerDuration + (shopData.upgrades.powerTime || 0) * 1.5;
+    sonic.superZapCooldown = 0;
+    sonic.runCycle = 0;
+    sonic.spinAngle = 0;
+    sonic.trail = [];
+    superBolts = [];
+    superFlashTimer = 0;
+    knucklesFireball = null;
+
+    eggman.x = 76;
+    eggman.y = GROUND_Y - 76;
+    eggman.targetX = 76;
+    eggman.tauntText = "GET BACK HERE!";
+    eggman.tauntTimer = 2.2;
+    eggman.tauntCooldown = 6.0;
+    eggman.clawReach = 0;
+    eggman.attackTimer = 5.5;
+    eggman.hitFlashTimer = 0;
+    eggman.laserState = "idle";
+    eggman.laserTimer = 0;
+    eggman.laserHitPlayer = false;
+
+    platforms = [];
+    coinItems = [];
+    scatteredCoins = [];
+    enemies = [];
+    spikes = [];
+    springs = [];
+    boostPads = [];
+    powerups = [];
+    eggBombs = [];
+    particles = [];
+    popups = [];
+
+    // Starter welcoming coin trail past the Starting Line
+    for (let i = 0; i < 6; i++) {
+      coinItems.push(makeCoin(420 + i * 44, GROUND_Y - 34));
+    }
+    nextSpawnX = 760;
+    updateHud();
+  }
+
+  function addPopup(x, y, text, color = "#fde047") {
+    popups.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+  }
+
+  function spawnParticles(x, y, color, count, speedScale = 1) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (70 + Math.random() * 210) * speedScale;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        r: 2.5 + Math.random() * 4,
+        color,
+        life: 0.35 + Math.random() * 0.3,
+        maxLife: 0.65,
+      });
+    }
+  }
+
+  function triggerShake(intensity, duration) {
+    shakeIntensity = Math.max(shakeIntensity, intensity);
+    shakeTimer = Math.max(shakeTimer, duration);
+  }
+
+  function doJump() {
+    if (mode !== "playing" || countdownTimer > 0) return;
+    const ch = getActiveChar();
+    const jumpBoost = (shopData.upgrades.jumpBoots || 0) * 38;
+    const freeFly = sonic.superTimer > 0 && (ch.id === "tails" || ch.id === "supersonic" || ch.id === "silver" || ch.id === "hypershadow");
+    if (sonic.grounded) {
+      sonic.vy = (ch.id === "tails" || ch.id === "silver" ? -720 : -760) - jumpBoost;
+      sonic.grounded = false;
+      sonic.jumpsLeft = getMaxJumps() - 1;
+      sonic.rolling = false;
+      AudioEngine.jump(false);
+      spawnParticles(sonic.x, sonic.y, ch.trail, 8, 0.7);
+    } else if (freeFly || sonic.jumpsLeft > 0) {
+      sonic.vy = (freeFly ? -520 : (ch.id === "tails" || ch.id === "silver" ? -640 : -680)) - jumpBoost * 0.55;
+      if (!freeFly) sonic.jumpsLeft -= 1;
+      AudioEngine.jump(true);
+      spawnParticles(sonic.x, sonic.y - 20, ch.trail, 12, 0.9);
+      if (!freeFly && ch.id === "tails" && sonic.jumpsLeft === 0) {
+        addPopup(sonic.x, sonic.y - 60, "TAIL FLY!", "#fde047");
+      }
+    }
+  }
+
+  function addSuperCharge(amount) {
+    if (sonic.superTimer > 0) return;
+    const mult = 1 + (shopData.upgrades.powerCharge || 0) * 0.4;
+    sonic.superCharge = Math.min(100, sonic.superCharge + amount * mult);
+  }
+
+  function activateSuperPower() {
+    if (mode !== "playing") return;
+    if (sonic.superTimer > 0 || sonic.superCharge < 100) return;
+
+    const ch = getActiveChar();
+    const totalDur = ch.powerDuration + (shopData.upgrades.powerTime || 0) * 1.5;
+    sonic.superCharge = 0;
+    sonic.superMaxTime = totalDur;
+    sonic.superTimer = totalDur;
+    sonic.superZapCooldown = 0.05;
+    superFlashTimer = 0.38;
+    superFlashColor = ch.trail;
+
+    AudioEngine.superPower(ch.id);
+    triggerShake(9, 0.28);
+    spawnParticles(sonic.x, sonic.y - 28, ch.trail, 28, 1.4);
+    spawnParticles(sonic.x, sonic.y - 28, "#ffffff", 14, 1.1);
+
+    // During Final Boss battle, unleashing a Super Power also blasts Eggman for 1 Boss HP!
+    if (storyPhase === "boss" && ch.id !== "knuckles" && ch.id !== "blaze") {
+      superBolts.push({ x1: sonic.x - 10, y1: sonic.y - 28, x2: eggman.x + 10, y2: eggman.y, color: ch.trail, life: 0.35 });
+      damageBoss("SUPER POWER HIT!");
+    }
+
+    if (ch.id === "sonic") {
+      addPopup(sonic.x + 30, sonic.y - 84, "⚡ BLUE LIGHTNING OVERDRIVE!", "#38bdf8");
+      pushEggman(-65);
+      eggmanSay("SO MUCH ELECTRICITY!", 2.0);
+    } else if (ch.id === "tails") {
+      addPopup(sonic.x + 30, sonic.y - 84, "🦊 GADGET DRONES & FLIGHT!", "#fde047");
+      sonic.vy = -440;
+      sonic.grounded = false;
+      eggmanSay("PESKY FOX DRONES!", 2.0);
+    } else if (ch.id === "amy") {
+      addPopup(sonic.x + 30, sonic.y - 84, "🔨 PIKO-PIKO HAMMER SMASH!", "#f472b6");
+      pushEggman(-70);
+      eggmanSay("WATCH THAT HAMMER!!", 2.0);
+    } else if (ch.id === "knuckles" || ch.id === "blaze") {
+      addPopup(sonic.x + 30, sonic.y - 84, ch.id === "blaze" ? "🔥 BURNING BLAZE TORNADO!" : "🔥 FLAMES OF DISASTER!", "#fb923c");
+      knucklesFireball = {
+        x: sonic.x - 16,
+        y: sonic.y - 34,
+        vx: -540,
+        vy: (eggman.y - (sonic.y - 34)) * 2.1,
+      };
+      eggmanSay(ch.id === "blaze" ? "FIRE TORNADO?! YIKES!" : "WHOA! FIRE FISTS?!", 2.0);
+    } else if (ch.id === "shadow") {
+      addPopup(sonic.x + 30, sonic.y - 84, "🔥 CHAOS CONTROL!", "#f87171");
+      pushEggman(-55);
+      eggmanSay("WHY IS TIME SO SLOW?!", 2.2);
+    } else if (ch.id === "silver") {
+      addPopup(sonic.x + 30, sonic.y - 84, "🌀 PSYCHOKINESIS!", "#22d3ee");
+      sonic.vy = -420;
+      sonic.grounded = false;
+      pushEggman(-80);
+      eggmanSay("PUT ME DOWN!!", 2.1);
+    } else if (ch.id === "metalsonic") {
+      addPopup(sonic.x + 30, sonic.y - 84, "🤖 V. MAXIMUM OVERDRIVE!", "#38bdf8");
+      pushEggman(-85);
+      eggmanSay("HEY! YOU WORK FOR ME!", 2.2);
+    } else if (ch.id === "amy") {
+      // Amy Rose: Giant spinning Piko-Piko Hammer shockwave!
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(worldTime * 16);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-3, -44, 6, 44);
+      ctx.fillStyle = "#ec4899";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-18, -56, 36, 18);
+      ctx.strokeRect(-18, -56, 36, 18);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-19, -54, 6, 14);
+      ctx.fillRect(13, -54, 6, 14);
+      ctx.restore();
+    } else if (ch.id === "silver") {
+      // Silver: Glowing cyan Psychokinesis rings!
+      ctx.save();
+      for (let r = 0; r < 2; r++) {
+        const rad = 34 + r * 14 + Math.sin(worldTime * 14 + r) * 4;
+        ctx.strokeStyle = r === 0 ? "rgba(34, 211, 238, 0.9)" : "rgba(165, 243, 252, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (ch.id === "blaze") {
+      // Blaze: Swirling purple-orange fire tornado!
+      ctx.save();
+      const fr = 42 + Math.sin(worldTime * 22) * 5;
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, fr);
+      g.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+      g.addColorStop(0.45, "rgba(249, 115, 22, 0.45)");
+      g.addColorStop(0.8, "rgba(168, 85, 247, 0.35)");
+      g.addColorStop(1, "rgba(168, 85, 247, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, fr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (ch.id === "metalsonic") {
+      // Metal Sonic: V. Maximum Overdrive glowing cyan-red plasma shield!
+      ctx.save();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 38 + Math.sin(worldTime * 28) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      drawJaggedBolt(cx - 32, cy, cx + 36, cy, "#38bdf8", 3);
+      ctx.restore();
+    } else if (ch.id === "hypershadow") {
+      // Hyper Shadow: Time-freeze vignette + orbiting glowing crimson Chaos Spears!
+      ctx.save();
+      ctx.fillStyle = "rgba(153, 27, 27, 0.16)";
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 6; i++) {
+        const ang = worldTime * 6 + (i / 6) * Math.PI * 2;
+        const sx2 = cx + Math.cos(ang) * 46;
+        const sy2 = cy + Math.sin(ang) * 30;
+        ctx.save();
+        ctx.translate(sx2, sy2);
+        ctx.rotate(ang);
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-8, -4);
+        ctx.lineTo(-8, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    } else if (ch.id === "supersonic") {
+      addPopup(sonic.x + 30, sonic.y - 84, "✨ 7 CHAOS EMERALDS!", "#fef08a");
+      sonic.vy = -420;
+      sonic.grounded = false;
+      pushEggman(-90);
+      eggman.laserState = "idle";
+      eggmanSay("THE CHAOS EMERALDS!!", 2.3);
+    } else if (ch.id === "hypershadow") {
+      addPopup(sonic.x + 30, sonic.y - 84, "💎 CHAOS BLAST!!", "#f97316");
+      sonic.vy = -420;
+      sonic.grounded = false;
+      pushEggman(-105);
+      eggman.laserState = "idle";
+      eggmanSay("ULTIMATE POWER?! NOOO!", 2.4);
+    }
+    updateHud();
+  }
+
+  function doRoll(active) {
+    if (mode !== "playing") return;
+    if (active) {
+      if (sonic.grounded) {
+        if (!sonic.rolling) {
+          sonic.rolling = true;
+          sonic.rollTimer = 0.65;
+          AudioEngine.roll();
+          spawnParticles(sonic.x - 10, sonic.y - 8, "#38bdf8", 8, 0.7);
+        } else {
+          sonic.rollTimer = Math.max(sonic.rollTimer, 0.35);
+        }
+      } else {
+        // Fast-fall slam in spin-ball form!
+        if (sonic.vy < 620) {
+          sonic.vy = 720;
+          sonic.rolling = true;
+          AudioEngine.roll();
+        }
+      }
+    }
+  }
+
+  // Procedural level pattern generator
+  function spawnChunk(startX) {
+    const difficulty = Math.min(1, distance / 18000);
+    const patternRoll = Math.random();
+    let chunkWidth = 420;
+
+    if (patternRoll < 0.22) {
+      // Pattern 1: Jump arc of coins over spikes
+      const spikeCount = Math.random() < 0.15 + difficulty * 0.45 ? 2 : 1;
+      for (let i = 0; i < spikeCount; i++) {
+        spikes.push({ x: startX + 110 + i * 38, y: GROUND_Y, w: 36, h: 30 });
+      }
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const arcY = GROUND_Y - 36 - Math.sin(t * Math.PI) * 110;
+        coinItems.push(makeCoin(startX + 44 + i * 34, arcY));
+      }
+      chunkWidth = 350;
+    } else if (patternRoll < 0.44) {
+      // Pattern 2: Elevated floating platform with coin row + ground robot below
+      const platW = 240 + Math.random() * 80;
+      const platY = GROUND_Y - (108 + Math.random() * 35);
+      platforms.push({ x: startX + 40, y: platY, w: platW, h: 24 });
+
+      const cCount = Math.floor((platW - 30) / 40);
+      for (let i = 0; i < cCount; i++) {
+        coinItems.push(makeCoin(startX + 65 + i * 40, platY - 30));
+      }
+      // Robot patrolling underneath
+      enemies.push({
+        type: "motobug",
+        x: startX + platW * 0.55,
+        y: GROUND_Y,
+        w: 44,
+        h: 32,
+        vx: -45 - difficulty * 45,
+        alive: true,
+        anim: Math.random() * 6,
+      });
+      // Optional ground coins
+      for (let i = 0; i < 3; i++) {
+        coinItems.push(makeCoin(startX + 80 + i * 44, GROUND_Y - 32));
+      }
+      chunkWidth = platW + 170;
+    } else if (patternRoll < 0.63) {
+      // Pattern 3: Red Spring Pad launching into a sky highway of coins!
+      const arcScale = Math.max(0.68, Math.min(1.15, currentSpeed / 360));
+      springs.push({ x: startX + 55, y: GROUND_Y, w: 40, h: 24, bounceAnim: 0 });
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        const y = GROUND_Y - 140 - Math.sin(t * Math.PI) * 120;
+        coinItems.push(makeCoin(startX + 105 + i * (38 * arcScale), y));
+      }
+      // High bonus platform at the end
+      const platStart = startX + Math.round(310 * arcScale) + 40;
+      platforms.push({ x: platStart, y: GROUND_Y - 145, w: 180, h: 24 });
+      if (Math.random() < 0.45) {
+        powerups.push({
+          type: Math.random() < 0.55 ? "magnet" : "shield",
+          x: platStart + 90,
+          y: GROUND_Y - 182,
+          collected: false,
+          bob: 0,
+        });
+      } else {
+        for (let i = 0; i < 4; i++) {
+          coinItems.push(makeCoin(platStart + 25 + i * 42, GROUND_Y - 175));
+        }
+      }
+      // Hazard on the ground underneath the spring arc
+      spikes.push({ x: startX + Math.round(190 * arcScale) + 30, y: GROUND_Y, w: 36, h: 30 });
+      chunkWidth = (platStart - startX) + 230;
+    } else if (patternRoll < 0.80) {
+      // Pattern 4: Speed Boost Pad + long coin streak + smashable robot!
+      boostPads.push({ x: startX + 40, y: GROUND_Y, w: 68, h: 12, used: false });
+      for (let i = 0; i < 8; i++) {
+        coinItems.push(makeCoin(startX + 135 + i * 42, GROUND_Y - 34));
+      }
+      enemies.push({
+        type: "motobug",
+        x: startX + 495,
+        y: GROUND_Y,
+        w: 44,
+        h: 32,
+        vx: -40 - difficulty * 40,
+        alive: true,
+        anim: 0,
+      });
+      chunkWidth = 580;
+    } else {
+      // Pattern 5: Flying Buzz-bot + double-tier platforms
+      const flyY = GROUND_Y - 110 - Math.random() * 45;
+      enemies.push({
+        type: "buzzbot",
+        x: startX + 180,
+        y: flyY,
+        baseY: flyY,
+        w: 46,
+        h: 32,
+        vx: -60 - difficulty * 55,
+        alive: true,
+        anim: Math.random() * 6,
+      });
+      for (let i = 0; i < 5; i++) {
+        coinItems.push(makeCoin(startX + 60 + i * 44, GROUND_Y - 34));
+      }
+      if (Math.random() < 0.35) {
+        powerups.push({
+          type: Math.random() < 0.5 ? "magnet" : "shield",
+          x: startX + 330,
+          y: GROUND_Y - 125,
+          collected: false,
+          bob: 0,
+        });
+      }
+      chunkWidth = 430;
+    }
+
+    return startX + chunkWidth + 55 + Math.random() * 65;
+  }
+
+  function damageBoss(label) {
+    if (storyPhase !== "boss") return;
+    bossHp = Math.max(0, bossHp - 1);
+    eggman.hitFlashTimer = 0.85;
+    eggman.laserState = "idle";
+    pushEggman(-95);
+    AudioEngine.bossHit();
+    triggerShake(11, 0.32);
+    spawnParticles(eggman.x, eggman.y, "#f97316", 28, 1.4);
+    spawnParticles(eggman.x, eggman.y, "#fde047", 18, 1.2);
+
+    if (bossHp <= 0) {
+      startVictoryCutscene();
+    } else {
+      const bossQuotes = [
+        "NO!! ONE MORE HIT AND I'M DONE!",
+        "MY EGG MOBILE IS SMOKING!!",
+        "STOP HITTING ME!!",
+        "CURSES! MY ARMOR!!",
+      ];
+      eggmanSay(bossQuotes[Math.min(bossQuotes.length - 1, bossHp - 1)], 2.3);
+      addPopup(eggman.x + 40, eggman.y - 46, `${label} (${bossHp} HP LEFT!)`, "#fde047");
+    }
+    updateHud();
+  }
+
+  function startVictoryCutscene() {
+    storyPhase = "cutscene";
+    cutsceneTimer = 3.5;
+    fireworkTimer = 0.1;
+    enemies = [];
+    spikes = [];
+    eggBombs = [];
+    knucklesFireball = null;
+    eggman.laserState = "idle";
+    sonic.invulnTimer = 5;
+
+    eggmanBlastOff = {
+      active: true,
+      x: eggman.x,
+      y: eggman.y,
+      vx: -95,
+      vy: -390,
+      rot: 0,
+    };
+    goalPost = {
+      x: W + 65,
+      passed: false,
+      spinTimer: 0,
+    };
+
+    AudioEngine.bossHit();
+    AudioEngine.victoryFanfare();
+    triggerShake(14, 0.5);
+    spawnParticles(eggman.x, eggman.y, "#f97316", 40, 1.8);
+    spawnParticles(eggman.x, eggman.y, "#fde047", 30, 1.5);
+    addPopup(W * 0.5, 130, "🏆 DR. EGGMAN DEFEATED!!", "#fde047");
+    updateHud();
+  }
+
+  function showVictoryScreen() {
+    storyPhase = "victory";
+    mode = "victory";
+    const ch = getActiveChar();
+    const victoryBonus = 150;
+    shopData.bankCoins += victoryBonus;
+    shopData.victories = (shopData.victories || 0) + 1;
+    runBankCoinsEarned += victoryBonus;
+    score += 1000;
+
+    const finalScore = Math.floor(score);
+    if (finalScore > bestScore) {
+      bestScore = finalScore;
+      try {
+        localStorage.setItem("sonic_coin_rush_best", String(bestScore));
+      } catch (e) {}
+    }
+    saveShopData();
+
+    const stories = {
+      sonic: "Sonic blasted Dr. Eggman into the clouds with Blue Lightning and saved Green Hill in record time!",
+      tails: "Tails outsmarted Dr. Eggman with his Gadget Drones and soared past the Goal Signpost as a true hero!",
+      amy: "Amy Rose sent Dr. Eggman flying with her mighty Piko-Piko Hammer—nobody messes with her friends!",
+      knuckles: "Knuckles unleashed the Flames of Disaster and punched Dr. Eggman's Egg Mobile straight out of the sky!",
+      shadow: "Shadow froze time with Chaos Control and crushed Dr. Eggman's final stand like the Ultimate Lifeform!",
+      silver: "Silver lifted Dr. Eggman's weapons with Psychokinesis and protected the future in style!",
+      blaze: "Blaze the Cat engulfed Dr. Eggman's armada in a royal Fire Tornado and claimed total victory!",
+      metalsonic: "Metal Sonic went V. Maximum Overdrive and proved who is truly the fastest machine on Earth!",
+      supersonic: "Powered by all 7 Chaos Emeralds, Super Sonic turned Dr. Eggman's final attack into golden stardust!",
+      hypershadow: "Hyper Shadow unleashed an unstoppable Chaos Blast, ending Dr. Eggman's scheme in dazzling glory!",
+    };
+
+    victoryStoryEl.textContent = stories[ch.id] || stories.sonic;
+    victoryScoreEl.textContent = finalScore.toLocaleString();
+    victoryCoinsEl.textContent = runBankCoinsEarned.toLocaleString();
+    victoryBankEl.textContent = shopData.bankCoins.toLocaleString();
+    victoryWinsEl.textContent = shopData.victories.toLocaleString();
+
+    victoryOverlay.classList.remove("hidden");
+    dangerBannerEl.classList.add("hidden");
+    updateHud();
+  }
+
+  function continueEndlessMode() {
+    storyPhase = "endless";
+    mode = "playing";
+    victoryOverlay.classList.add("hidden");
+    goalPost = null;
+    eggmanBlastOff.active = false;
+    eggman.x = 64;
+    eggman.targetX = 64;
+    eggman.attackTimer = 4.5;
+    eggmanSay("I'M BACK FOR A REMATCH!", 2.2);
+    sonic.invulnTimer = 2.0;
+    addPopup(W * 0.5, 130, "🚀 ENDLESS MODE UNLOCKED!", "#67e8f9");
+    updateHud();
+  }
+
+  function handlePlayerHit(reason, fromEggman = false) {
+    if (sonic.invulnTimer > 0 || sonic.superTimer > 0 || storyPhase === "cutscene") return;
+
+    if (sonic.shield) {
+      sonic.shield = false;
+      sonic.invulnTimer = 1.6;
+      AudioEngine.shieldBreak();
+      triggerShake(8, 0.25);
+      spawnParticles(sonic.x, sonic.y - 28, "#38bdf8", 22, 1.3);
+      addPopup(sonic.x, sonic.y - 68, "SHIELD SAVED!", "#38bdf8");
+      if (fromEggman) {
+        eggman.targetX = eggman.minX + 12;
+        eggman.x = eggman.minX + 12;
+        eggmanSay("CURSES! A SHIELD!");
+      } else {
+        pushEggman(32);
+        eggmanSay("HA! SLOWING DOWN?");
+      }
+      updateHud();
+      return;
+    }
+
+    if (coins > 0) {
+      // Classic Sonic coin scatter!
+      const dropCount = Math.min(coins, 15);
+      coins = Math.max(0, coins - dropCount);
+      sonic.invulnTimer = 2.1;
+      AudioEngine.ringScatter();
+      triggerShake(10, 0.32);
+      addPopup(sonic.x, sonic.y - 72, `-${dropCount} COINS!`, "#fca5a5");
+
+      if (fromEggman) {
+        eggman.targetX = eggman.minX + 16;
+        eggman.x = eggman.minX + 16;
+        eggmanSay("I ALMOST HAD YOU!");
+      } else {
+        pushEggman(48);
+        eggmanSay("HAHAHA! GOTCHA!");
+      }
+
+      for (let i = 0; i < dropCount; i++) {
+        const angle = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+        const spd = 220 + Math.random() * 260;
+        scatteredCoins.push({
+          x: sonic.x,
+          y: sonic.y - 28,
+          vx: Math.cos(angle) * spd + 120,
+          vy: Math.sin(angle) * spd - 140,
+          life: 3.4,
+          canCollectAfter: 0.45,
+        });
+      }
+      updateHud();
+      return;
+    }
+
+    // Second Chance Heart revive before Game Over!
+    if (sonic.revivesLeft > 0) {
+      sonic.revivesLeft -= 1;
+      coins += 10;
+      sonic.invulnTimer = 2.6;
+      eggman.targetX = eggman.minX;
+      eggman.x = eggman.minX;
+      eggman.laserState = "idle";
+      AudioEngine.powerup();
+      triggerShake(9, 0.3);
+      spawnParticles(sonic.x, sonic.y - 28, "#f43f5e", 26, 1.3);
+      spawnParticles(sonic.x, sonic.y - 28, "#fde047", 16, 1.1);
+      addPopup(sonic.x, sonic.y - 78, "❤️ SECOND CHANCE! +10 COINS!", "#fb7185");
+      eggmanSay("HOW ARE YOU STILL RUNNING?!", 2.2);
+      updateHud();
+      return;
+    }
+
+    // 0 coins -> Game Over
+    endGame(reason);
+  }
+
+  function endGame(reason) {
+    mode = "gameover";
+    AudioEngine.gameOver();
+    triggerShake(12, 0.35);
+
+    const finalScore = Math.floor(score);
+    let isNewBest = false;
+    if (finalScore > bestScore) {
+      bestScore = finalScore;
+      isNewBest = true;
+      try {
+        localStorage.setItem("sonic_coin_rush_best", String(bestScore));
+      } catch (e) {}
+    }
+
+    bestCountEl.textContent = bestScore.toLocaleString();
+    finalScoreEl.textContent = finalScore.toLocaleString();
+    finalCoinsEl.textContent = runBankCoinsEarned.toLocaleString();
+    finalBankEl.textContent = shopData.bankCoins.toLocaleString();
+    finalBestEl.textContent = bestScore.toLocaleString();
+    gameOverReasonEl.textContent = reason;
+    newRecordBadge.classList.toggle("hidden", !isNewBest);
+    gameOverOverlay.classList.remove("hidden");
+    dangerBannerEl.classList.add("hidden");
+    saveShopData();
+    updateHud();
+  }
+
+  function updateHud() {
+    coinCountEl.textContent = coins.toLocaleString();
+    scoreCountEl.textContent = Math.floor(score).toLocaleString();
+    bestCountEl.textContent = Math.max(bestScore, Math.floor(score)).toLocaleString();
+    if (storyPhase === "boss") {
+      zonePillEl.textContent = "☠ FINAL BOSS · DR. EGGMAN";
+      goalBarEl.classList.add("boss");
+      goalLabelEl.textContent = `☠ EGGMAN HP: ${bossHp} / ${BOSS_MAX_HP}`;
+      goalFillEl.style.width = `${(bossHp / BOSS_MAX_HP) * 100}%`;
+    } else if (storyPhase === "cutscene" || storyPhase === "victory") {
+      zonePillEl.textContent = "🏆 STAGE CLEAR!";
+      goalBarEl.classList.remove("boss");
+      goalLabelEl.textContent = "🏆 VICTORY!";
+      goalFillEl.style.width = "100%";
+    } else if (storyPhase === "endless") {
+      zonePillEl.textContent = `∞ ENDLESS · ${ZONES[zoneIndex].name}`;
+      goalBarEl.classList.remove("boss");
+      goalLabelEl.textContent = "∞ ENDLESS RUN";
+      goalFillEl.style.width = "100%";
+    } else {
+      zonePillEl.textContent = ZONES[zoneIndex].name;
+      goalBarEl.classList.remove("boss");
+      const pct = Math.min(100, Math.floor((distance / BOSS_TRIGGER_DIST) * 100));
+      goalLabelEl.textContent = `🏁 FINAL BOSS ${pct}%`;
+      goalFillEl.style.width = `${pct}%`;
+    }
+    bankTopCountEl.textContent = shopData.bankCoins.toLocaleString();
+    shopBankCountEl.textContent = shopData.bankCoins.toLocaleString();
+    const ch = getActiveChar();
+    activeRunnerTagEl.textContent = `Runner: ${ch.icon} ${ch.name} · ${ch.powerName}`;
+
+    // Super Power Meter & Button state
+    if (sonic.superTimer > 0) {
+      const pct = Math.max(0, (sonic.superTimer / sonic.superMaxTime) * 100);
+      superMeterFillEl.style.width = `${pct}%`;
+      superMeterLabelEl.textContent = `${ch.icon} ${ch.powerName}!`;
+      superMeterBarEl.classList.remove("ready");
+      superMeterBarEl.classList.add("active");
+      touchPowerBtn.classList.remove("ready");
+      touchPowerBtn.classList.add("active");
+      touchPowerBtn.textContent = `${ch.icon} ${ch.powerName} ACTIVE!`;
+    } else if (sonic.superCharge >= 100) {
+      superMeterFillEl.style.width = "100%";
+      superMeterLabelEl.textContent = `${ch.icon} READY! [E]`;
+      superMeterBarEl.classList.add("ready");
+      superMeterBarEl.classList.remove("active");
+      touchPowerBtn.classList.add("ready");
+      touchPowerBtn.classList.remove("active");
+      touchPowerBtn.textContent = `${ch.icon} ${ch.powerName} (E)`;
+    } else {
+      superMeterFillEl.style.width = `${Math.floor(sonic.superCharge)}%`;
+      superMeterLabelEl.textContent = `⚡ POWER ${Math.floor(sonic.superCharge)}%`;
+      superMeterBarEl.classList.remove("ready", "active");
+      touchPowerBtn.classList.remove("ready", "active");
+      touchPowerBtn.textContent = `⚡ POWER ${Math.floor(sonic.superCharge)}%`;
+    }
+
+    const zeroCoins = mode === "playing" && coins === 0 && !sonic.shield;
+    const eggmanClose = mode === "playing" && eggman.x > 148;
+    coinsPillEl.classList.toggle("empty", zeroCoins);
+
+    if (eggmanClose && zeroCoins) {
+      dangerBannerEl.textContent = "⚠ EGGMAN IS RIGHT BEHIND YOU & 0 COINS!";
+      dangerBannerEl.classList.remove("hidden");
+    } else if (eggmanClose) {
+      dangerBannerEl.textContent = "⚠ DR. EGGMAN IS CATCHING UP! GRAB COINS OR BOOSTS!";
+      dangerBannerEl.classList.remove("hidden");
+    } else if (zeroCoins) {
+      dangerBannerEl.textContent = "⚠ 0 COINS — GRAB A COIN FOR PROTECTION!";
+      dangerBannerEl.classList.remove("hidden");
+    } else {
+      dangerBannerEl.classList.add("hidden");
+    }
+
+    if (sonic.magnetTimer > 0) {
+      const maxMag = 8 + shopData.upgrades.magnet * 3;
+      powerupBarEl.classList.remove("hidden");
+      powerupLabelEl.textContent = "🧲 MAGNET";
+      powerupFillEl.style.width = `${Math.min(100, (sonic.magnetTimer / maxMag) * 100)}%`;
+    } else if (sonic.shield) {
+      powerupBarEl.classList.remove("hidden");
+      powerupLabelEl.textContent = "🛡 SHIELD ACTIVE";
+      powerupFillEl.style.width = "100%";
+    } else {
+      powerupBarEl.classList.add("hidden");
+    }
+  }
+
+  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  function update(dt) {
+    worldTime += dt;
+    if (mode !== "playing") {
+      // Gentle attract animation on menu
+      if (mode === "menu") {
+        sonic.runCycle += dt * 10;
+        distance += 140 * dt;
+        eggman.x = 84 + Math.sin(worldTime * 1.8) * 14;
+        eggman.y = GROUND_Y - 76 + Math.sin(worldTime * 3.2) * 8;
+      }
+      return;
+    }
+
+    // Live Storyline Dialogue Banner countdown
+    if (storyBannerTimer > 0) {
+      storyBannerTimer -= dt;
+      if (storyBannerTimer <= 0) hideStoryBanner();
+    }
+
+    const ch = getActiveChar();
+
+    // Starting Line 3-2-1-GO! Countdown!
+    if (countdownTimer > 0) {
+      countdownTimer -= dt;
+      sonic.runCycle += dt * 16; // Revving feet at the Starting Line!
+      eggman.y = GROUND_Y - 76 + Math.sin(worldTime * 5) * 7;
+
+      // Little dust puffs under revving shoes
+      if (Math.random() < 0.45) {
+        particles.push({
+          x: sonic.x - 10,
+          y: GROUND_Y - 4,
+          vx: -70 - Math.random() * 50,
+          vy: -20 - Math.random() * 30,
+          r: 3 + Math.random() * 2.5,
+          color: "#e2e8f0",
+          life: 0.25,
+          maxLife: 0.25,
+        });
+      }
+
+      const num = Math.ceil(countdownTimer / 0.55);
+      if (num !== lastCountdownNum && num >= 1 && num <= 3) {
+        lastCountdownNum = num;
+        AudioEngine.countdownBeep(false);
+      }
+
+      if (countdownTimer <= 0) {
+        countdownTimer = 0;
+        AudioEngine.countdownBeep(true);
+        triggerShake(5, 0.18);
+        spawnParticles(sonic.x + 20, GROUND_Y - 26, "#fde047", 20, 1.1);
+        spawnParticles(sonic.x + 20, GROUND_Y - 26, ch.trail, 16, 1.0);
+        addPopup(W * 0.5, 165, "🏁 GO!!", "#4ade80");
+        eggmanSay("CATCH ME IF YOU CAN!", 2.0);
+      }
+
+      // Keep particles & popups alive during countdown
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      updateHud();
+      return;
+    }
+
+    const superActive = sonic.superTimer > 0;
+    const isChaosControl = superActive && (ch.id === "shadow" || ch.id === "hypershadow");
+    const enemyTimeScale = isChaosControl ? 0.22 : 1;
+
+    // Speed starts slow and ramps up very gently with distance (+ speed upgrades)
+    const speedBonus = getSpeedBonus();
+    baseSpeed = Math.min(520 + speedBonus, 200 + speedBonus + distance * 0.0045);
+    if (boostTimer > 0) {
+      boostTimer -= dt;
+      const boostAdd = 130 + shopData.upgrades.speed * 14 + (ch.id === "shadow" || ch.id === "metalsonic" || ch.id === "hypershadow" ? 45 : 0);
+      currentSpeed = baseSpeed + boostAdd;
+    } else if (superActive && (ch.id === "sonic" || ch.id === "supersonic" || ch.id === "knuckles" || ch.id === "metalsonic" || ch.id === "blaze" || ch.id === "hypershadow")) {
+      const superAdd = (ch.id === "sonic" || ch.id === "metalsonic") ? 140 : (ch.id === "supersonic" || ch.id === "hypershadow" ? 130 : 85);
+      currentSpeed += (baseSpeed + superAdd - currentSpeed) * Math.min(1, dt * 6);
+    } else {
+      currentSpeed += (baseSpeed - currentSpeed) * Math.min(1, dt * 5);
+    }
+
+    const dx = currentSpeed * dt;
+    distance += dx;
+    score += dx * 0.08;
+
+    // Move Starting Line archway behind us after crossing it!
+    if (startLine) {
+      startLine.x -= dx;
+      if (!startLine.crossed && startLine.x <= sonic.x) {
+        startLine.crossed = true;
+        spawnParticles(sonic.x, GROUND_Y - 30, "#facc15", 16, 1.0);
+      }
+      if (startLine.x < -120) startLine = null;
+    }
+
+    // Zone progression (Zones 1-3 every 4,500 px -> Final Boss at 13,500 px!)
+    if (storyPhase === "running") {
+      if (distance >= BOSS_TRIGGER_DIST) {
+        storyPhase = "boss";
+        bossHp = BOSS_MAX_HP;
+        eggman.attackTimer = 1.6;
+        AudioEngine.zoneUp();
+        triggerShake(8, 0.3);
+        eggmanSay("FINAL BOSS TIME! HAHAHA!", 2.6);
+        showStoryBanner(
+          "FINAL CHAPTER · EGGMAN'S LAST STAND",
+          "🥚 Dr. Eggman:",
+          "Behold my Boss Armor! Kick 5 bombs back or blast me with your Super Power [E]—if you dare!",
+          5.2
+        );
+        addPopup(W * 0.5, 130, "☠ FINAL BOSS: HIT EGGMAN 5 TIMES!", "#fca5a5");
+      } else {
+        const newZone = Math.min(ZONES.length - 1, Math.floor(distance / 4500));
+        if (newZone !== zoneIndex) {
+          zoneIndex = newZone;
+          AudioEngine.zoneUp();
+          addPopup(W * 0.5, 130, ZONES[zoneIndex].name + "!", "#67e8f9");
+          if (zoneIndex === 1) {
+            showStoryBanner(
+              "CHAPTER 2 · SUNSET CANYON CHASE",
+              `${ch.icon} ${ch.name}:`,
+              "Dr. Eggman is heading for his canyon fortress! Dodge his lasers and kick his bombs right back!",
+              4.6
+            );
+          } else if (zoneIndex === 2) {
+            showStoryBanner(
+              "CHAPTER 3 · STARLIGHT SHOWDOWN",
+              `${ch.icon} ${ch.name}:`,
+              "Night falls over Eggman's city! His final hideout is just ahead—let's finish this!",
+              4.6
+            );
+          }
+        }
+      }
+    } else if (storyPhase === "endless") {
+      const newZone = Math.floor(distance / 5000) % ZONES.length;
+      if (newZone !== zoneIndex) {
+        zoneIndex = newZone;
+        AudioEngine.zoneUp();
+        addPopup(W * 0.5, 130, ZONES[zoneIndex].name + "!", "#67e8f9");
+      }
+    }
+
+    // Ending Cutscene update (Eggman blasts off, Goal Signpost spins, fireworks burst!)
+    if (storyPhase === "cutscene") {
+      cutsceneTimer -= dt;
+      fireworkTimer -= dt;
+      if (fireworkTimer <= 0) {
+        fireworkTimer = 0.28;
+        const fx = 160 + Math.random() * (W - 260);
+        const fy = 60 + Math.random() * 180;
+        const fwCols = ["#fde047", "#38bdf8", "#f472b6", "#4ade80", "#fb923c", "#a855f7"];
+        const col = fwCols[Math.floor(Math.random() * fwCols.length)];
+        spawnParticles(fx, fy, col, 22, 1.25);
+        AudioEngine.coin();
+      }
+      if (eggmanBlastOff.active) {
+        eggmanBlastOff.x += eggmanBlastOff.vx * dt;
+        eggmanBlastOff.y += eggmanBlastOff.vy * dt;
+        eggmanBlastOff.vy += 260 * dt;
+        eggmanBlastOff.rot -= 8.5 * dt;
+        if (Math.random() < 0.7) {
+          particles.push({
+            x: eggmanBlastOff.x,
+            y: eggmanBlastOff.y,
+            vx: 20,
+            vy: 30,
+            r: 5 + Math.random() * 4,
+            color: Math.random() < 0.5 ? "#f97316" : "#94a3b8",
+            life: 0.35,
+            maxLife: 0.35,
+          });
+        }
+      }
+      if (goalPost) {
+        goalPost.x -= dx * 0.9;
+        if (!goalPost.passed && goalPost.x <= sonic.x + 20) {
+          goalPost.passed = true;
+          goalPost.spinTimer = 2.0;
+          spawnParticles(goalPost.x, GROUND_Y - 75, "#fde047", 28, 1.3);
+          addPopup(goalPost.x, GROUND_Y - 120, "🏁 GOAL!!", "#fde047");
+        }
+        if (goalPost.spinTimer > 0) goalPost.spinTimer -= dt;
+      }
+      if (cutsceneTimer <= 0) {
+        showVictoryScreen();
+        return;
+      }
+    }
+
+    // Timers & Super Power Meter
+    if (sonic.invulnTimer > 0) sonic.invulnTimer -= dt;
+    if (sonic.magnetTimer > 0) sonic.magnetTimer -= dt;
+    if (shakeTimer > 0) shakeTimer -= dt;
+    if (superFlashTimer > 0) superFlashTimer -= dt;
+
+    if (sonic.superTimer > 0) {
+      sonic.superTimer -= dt;
+      if (sonic.superTimer <= 0) {
+        sonic.superTimer = 0;
+      }
+    } else {
+      addSuperCharge(4.5 * dt);
+    }
+
+    // Update lightning / beam visual bolts
+    for (let i = superBolts.length - 1; i >= 0; i--) {
+      superBolts[i].life -= dt;
+      if (superBolts[i].life <= 0) superBolts.splice(i, 1);
+    }
+
+    // Knuckles Flames of Disaster Fireball flying at Dr. Eggman
+    if (knucklesFireball) {
+      knucklesFireball.x += knucklesFireball.vx * dt;
+      knucklesFireball.y += knucklesFireball.vy * dt;
+      particles.push({
+        x: knucklesFireball.x,
+        y: knucklesFireball.y,
+        vx: 80 + Math.random() * 60,
+        vy: (Math.random() - 0.5) * 90,
+        r: 5 + Math.random() * 5,
+        color: Math.random() < 0.5 ? "#f97316" : "#fde047",
+        life: 0.25,
+        maxLife: 0.25,
+      });
+      if (Math.hypot(knucklesFireball.x - eggman.x, knucklesFireball.y - eggman.y) < 58 || knucklesFireball.x < 10) {
+        knucklesFireball = null;
+        const bankGain = 5 * getCoinBankMultiplier();
+        score += 300;
+        coins += 5;
+        totalCoinsCollected += 5;
+        runBankCoinsEarned += bankGain;
+        shopData.bankCoins += bankGain;
+        saveShopData();
+        if (storyPhase === "boss") {
+          damageBoss("FLAME PUNCH!");
+        } else {
+          eggman.hitFlashTimer = 0.9;
+          eggman.laserState = "idle";
+          pushEggman(-120);
+          AudioEngine.bossHit();
+          triggerShake(11, 0.32);
+          spawnParticles(eggman.x, eggman.y, "#f97316", 30, 1.4);
+          spawnParticles(eggman.x, eggman.y, "#fde047", 18, 1.2);
+          eggmanSay("TOO HOT!! TOO HOT!!", 2.4);
+          addPopup(eggman.x + 36, eggman.y - 46, `FLAME PUNCH! +300 & +${bankGain} COINS!`, "#fb923c");
+        }
+      }
+    }
+
+    // Active movie superpower auto-zaps (Sonic lightning, Tails gadget drones, Super Sonic emerald beams)
+    if (superActive) {
+      if (Math.random() < 0.65) {
+        const fxCol = ch.id === "knuckles" ? (Math.random() < 0.5 ? "#f97316" : "#fde047") : ch.trail;
+        particles.push({
+          x: sonic.x + (Math.random() - 0.5) * 34,
+          y: sonic.y - 26 + (Math.random() - 0.5) * 34,
+          vx: -80 + (Math.random() - 0.5) * 80,
+          vy: (Math.random() - 0.5) * 90,
+          r: 3 + Math.random() * 3.5,
+          color: fxCol,
+          life: 0.28,
+          maxLife: 0.28,
+        });
+      }
+
+      if (ch.id === "sonic" || ch.id === "tails" || ch.id === "supersonic" || ch.id === "amy" || ch.id === "silver" || ch.id === "metalsonic" || ch.id === "hypershadow" || ch.id === "blaze") {
+        sonic.superZapCooldown -= dt;
+        if (sonic.superZapCooldown <= 0) {
+          // Find a robot or un-reflected bomb on screen to zap/smash!
+          let zapped = false;
+          const originX = ch.id === "tails" ? sonic.x + Math.cos(worldTime * 6) * 44 : sonic.x + 12;
+          const originY = ch.id === "tails" ? sonic.y - 46 + Math.sin(worldTime * 6) * 18 : sonic.y - 28;
+          const boltColors = {
+            sonic: "#38bdf8",
+            tails: "#facc15",
+            amy: "#f472b6",
+            silver: "#22d3ee",
+            blaze: "#f97316",
+            metalsonic: "#ef4444",
+            supersonic: "#fef08a",
+            hypershadow: "#f97316",
+          };
+          const boltLabels = {
+            sonic: "⚡ ZAPPED!",
+            tails: "🤖 DRONE HIT!",
+            amy: "🔨 HAMMER SMASH!",
+            silver: "🌀 PSYCHIC TOSS!",
+            blaze: "🔥 SCORCHED!",
+            metalsonic: "🤖 PLASMA BEAM!",
+            supersonic: "✨ EMERALD BLAST!",
+            hypershadow: "💎 CHAOS SPEAR!",
+          };
+          const boltColor = boltColors[ch.id] || "#38bdf8";
+          const boltLabel = boltLabels[ch.id] || "⚡ ZAPPED!";
+
+          for (const en of enemies) {
+            if (en.alive && en.x > sonic.x - 40 && en.x < W - 20) {
+              en.alive = false;
+              const bankGain = 2 * getCoinBankMultiplier();
+              enemiesSmashed += 1;
+              score += 180;
+              coins += 2;
+              totalCoinsCollected += 2;
+              runBankCoinsEarned += bankGain;
+              shopData.bankCoins += bankGain;
+              pushEggman(-18);
+              AudioEngine.enemyPop();
+              superBolts.push({ x1: originX, y1: originY, x2: en.x, y2: en.y - 14, color: boltColor, life: 0.22 });
+              spawnParticles(en.x, en.y - 14, boltColor, 16, 1.0);
+              addPopup(en.x, en.y - 28, boltLabel, boltColor);
+              zapped = true;
+              break;
+            }
+          }
+
+          if (!zapped) {
+            for (const b of eggBombs) {
+              if (!b.reflected && b.age > 0.25 && b.x > sonic.x - 20 && b.x < W - 40) {
+                b.reflected = true;
+                const aimDx = eggman.x - b.x;
+                const aimDy = eggman.y - b.y;
+                const aimDist = Math.max(1, Math.hypot(aimDx, aimDy));
+                b.vx = (aimDx / aimDist) * 650;
+                b.vy = (aimDy / aimDist) * 650 - 50;
+                AudioEngine.bombReflect();
+                superBolts.push({ x1: originX, y1: originY, x2: b.x, y2: b.y, color: boltColor, life: 0.22 });
+                addPopup(b.x, b.y - 24, "AUTO COUNTER!", boltColor);
+                zapped = true;
+                break;
+              }
+            }
+          }
+
+          if (zapped) {
+            saveShopData();
+            sonic.superZapCooldown = (ch.id === "hypershadow" || ch.id === "supersonic") ? 0.18 : 0.24;
+          }
+        }
+      }
+    }
+
+    // Cosmetic Trail Particles (from Shop Trails & Crowns!)
+    if (shopData.selectedTrail && shopData.selectedTrail !== "default" && Math.random() < 0.65) {
+      let tColor = ch.trail;
+      if (shopData.selectedTrail === "rainbow") {
+        const hue = Math.floor((worldTime * 360) % 360);
+        tColor = `hsl(${hue}, 95%, 60%)`;
+      } else if (shopData.selectedTrail === "fire") {
+        tColor = Math.random() < 0.5 ? "#f97316" : "#fde047";
+      } else if (shopData.selectedTrail === "electric") {
+        tColor = Math.random() < 0.5 ? "#38bdf8" : "#fef08a";
+      } else if (shopData.selectedTrail === "galaxy") {
+        tColor = Math.random() < 0.5 ? "#a855f7" : "#f472b6";
+      } else if (shopData.selectedTrail === "crown") {
+        tColor = Math.random() < 0.5 ? "#fde047" : "#ffffff";
+      }
+      particles.push({
+        x: sonic.x - 14 + (Math.random() - 0.5) * 10,
+        y: sonic.y - 12 - Math.random() * 24,
+        vx: -90 - Math.random() * 60,
+        vy: (Math.random() - 0.5) * 50,
+        r: 3 + Math.random() * 3.5,
+        color: tColor,
+        life: 0.34,
+        maxLife: 0.34,
+      });
+    }
+
+    if (sonic.rolling && sonic.grounded) {
+      if (!keys.down) {
+        sonic.rollTimer -= dt;
+        if (sonic.rollTimer <= 0) sonic.rolling = false;
+      }
+    }
+
+    // Sonic physics
+    const prevY = sonic.y;
+    sonic.vy += getGravity() * dt;
+    sonic.y += sonic.vy * dt;
+    sonic.grounded = false;
+
+    // Check platform landings (one-way from above)
+    for (const p of platforms) {
+      p.x -= dx;
+      const sonicHalf = 16;
+      if (
+        sonic.vy >= 0 &&
+        prevY <= p.y + 8 &&
+        sonic.y >= p.y &&
+        sonic.x + sonicHalf > p.x &&
+        sonic.x - sonicHalf < p.x + p.w
+      ) {
+        sonic.y = p.y;
+        sonic.vy = 0;
+        sonic.grounded = true;
+        sonic.jumpsLeft = getMaxJumps();
+        if (!keys.down) sonic.rolling = false;
+      }
+    }
+
+    // Ground landing
+    if (sonic.y >= GROUND_Y) {
+      sonic.y = GROUND_Y;
+      sonic.vy = 0;
+      sonic.grounded = true;
+      sonic.jumpsLeft = getMaxJumps();
+      if (!keys.down && sonic.rollTimer <= 0) sonic.rolling = false;
+    }
+
+    // Animation & speed trail
+    sonic.runCycle += dt * (currentSpeed / 24);
+    sonic.spinAngle += dt * 22;
+
+    if (!sonic.grounded || sonic.rolling || boostTimer > 0) {
+      sonic.trail.push({
+        x: sonic.x,
+        y: sonic.y - (sonic.rolling || !sonic.grounded ? 22 : 28),
+        life: 0.18,
+        ball: !sonic.grounded || sonic.rolling,
+      });
+    }
+    for (let i = sonic.trail.length - 1; i >= 0; i--) {
+      sonic.trail[i].x -= dx * 0.7;
+      sonic.trail[i].life -= dt;
+      if (sonic.trail[i].life <= 0) sonic.trail.splice(i, 1);
+    }
+
+    // Spawn ahead (pause obstacle spawning during Ending Cutscene)
+    if (storyPhase !== "cutscene") {
+      nextSpawnX -= dx;
+      while (nextSpawnX < W + 450) {
+        nextSpawnX = spawnChunk(nextSpawnX);
+      }
+    }
+
+    const sonicBall = !sonic.grounded || sonic.rolling;
+    const hitH = sonicBall ? 34 : 48;
+    const hitW = 30;
+    const sx = sonic.x - hitW / 2;
+    const sy = sonic.y - hitH;
+
+    // Coins
+    for (const c of coinItems) {
+      c.x -= dx;
+      if (c.collected) continue;
+
+      // Magnet attraction (active powerup, passive magnet upgrade, OR movie superpower!)
+      let activeMagRange = sonic.magnetTimer > 0
+        ? 250 + shopData.upgrades.magnet * 30
+        : (shopData.upgrades.magnet > 0 ? 68 + shopData.upgrades.magnet * 38 : 0);
+      if (superActive) {
+        if (ch.id === "tails" || ch.id === "supersonic" || ch.id === "silver" || ch.id === "hypershadow") activeMagRange = Math.max(activeMagRange, 720);
+        else if (ch.id === "sonic" || ch.id === "amy" || ch.id === "metalsonic") activeMagRange = Math.max(activeMagRange, 300);
+      }
+      if (activeMagRange > 0) {
+        const distX = sonic.x - c.x;
+        const distY = sonic.y - 26 - c.y;
+        const dist = Math.hypot(distX, distY);
+        if (dist < activeMagRange && dist > 1) {
+          const pullSpd = (sonic.magnetTimer > 0 || superActive) ? 720 : 420;
+          c.x += (distX / dist) * pullSpd * dt;
+          c.y += (distY / dist) * pullSpd * dt;
+        }
+      }
+
+      if (Math.hypot(c.x - sonic.x, c.y - (sonic.y - 26)) < 34) {
+        c.collected = true;
+        const baseVal = c.gem ? 5 : 1;
+        const bankGain = baseVal * getCoinBankMultiplier();
+        coins += baseVal;
+        totalCoinsCollected += baseVal;
+        runBankCoinsEarned += bankGain;
+        shopData.bankCoins += bankGain;
+        addSuperCharge(c.gem ? 18 : 8);
+        if (totalCoinsCollected % 5 === 0 || c.gem) saveShopData();
+        score += c.gem ? 150 : 25;
+        pushEggman(c.gem ? -14 : -3.5);
+        if (c.gem) AudioEngine.powerup();
+        else AudioEngine.coin();
+        spawnParticles(c.x, c.y, c.gem ? "#22d3ee" : "#fde047", c.gem ? 14 : 7, c.gem ? 0.95 : 0.65);
+        if (c.gem) {
+          addPopup(c.x, c.y - 20, `💎 MEGA GEM! +${bankGain}`, "#67e8f9");
+        } else if (bankGain > 1) {
+          addPopup(c.x, c.y - 16, `+${bankGain}`, "#fde047");
+        } else if (totalCoinsCollected % 25 === 0) {
+          addPopup(sonic.x, sonic.y - 64, `${totalCoinsCollected} COINS!`, "#fde047");
+        }
+      }
+    }
+
+    // Scattered coins (can be re-collected!)
+    for (let i = scatteredCoins.length - 1; i >= 0; i--) {
+      const sc = scatteredCoins[i];
+      sc.life -= dt;
+      sc.canCollectAfter -= dt;
+      sc.vy += 1250 * dt;
+      sc.x += (sc.vx - dx * 0.55) * dt;
+      sc.y += sc.vy * dt;
+      if (sc.y > GROUND_Y - 12) {
+        sc.y = GROUND_Y - 12;
+        sc.vy = -Math.abs(sc.vy) * 0.62;
+        sc.vx *= 0.86;
+      }
+      if (sc.canCollectAfter <= 0 && Math.hypot(sc.x - sonic.x, sc.y - (sonic.y - 24)) < 36) {
+        coins += 1;
+        AudioEngine.coin();
+        spawnParticles(sc.x, sc.y, "#fde047", 5, 0.5);
+        scatteredCoins.splice(i, 1);
+        continue;
+      }
+      if (sc.life <= 0 || sc.x < -50) {
+        scatteredCoins.splice(i, 1);
+      }
+    }
+
+    // Springs
+    for (const sp of springs) {
+      sp.x -= dx;
+      if (sp.bounceAnim > 0) sp.bounceAnim -= dt * 4;
+      if (rectsOverlap(sx, sy, hitW, hitH, sp.x, sp.y - sp.h, sp.w, sp.h)) {
+        sonic.vy = -1040;
+        sonic.grounded = false;
+        sonic.jumpsLeft = 1;
+        sonic.rolling = false;
+        sp.bounceAnim = 1;
+        pushEggman(-18);
+        AudioEngine.spring();
+        spawnParticles(sp.x + sp.w / 2, sp.y - 16, "#fde047", 14, 1.0);
+        addPopup(sp.x + 16, sp.y - 46, "BOING!", "#fde047");
+      }
+    }
+
+    // Boost pads
+    for (const bp of boostPads) {
+      bp.x -= dx;
+      if (!bp.used && rectsOverlap(sx, sy, hitW, hitH, bp.x, bp.y - 20, bp.w, 22)) {
+        bp.used = true;
+        boostTimer = getActiveChar().id === "shadow" ? 2.8 : 2.0;
+        score += 100;
+        pushEggman(-75 - shopData.upgrades.speed * 10);
+        eggmanSay("HEY! TOO FAST!");
+        AudioEngine.boost();
+        spawnParticles(sonic.x, sonic.y - 15, getActiveChar().trail, 18, 1.3);
+        addPopup(sonic.x, sonic.y - 68, getActiveChar().id === "shadow" ? "CHAOS BOOST!" : "TURBO BOOST!", "#38bdf8");
+      }
+    }
+
+    // Power-ups
+    for (const pu of powerups) {
+      pu.x -= dx;
+      pu.bob += dt * 4;
+      if (pu.collected) continue;
+      const py = pu.y + Math.sin(pu.bob) * 7;
+      if (Math.hypot(pu.x - sonic.x, py - (sonic.y - 26)) < 38) {
+        pu.collected = true;
+        AudioEngine.powerup();
+        if (pu.type === "magnet") {
+          sonic.magnetTimer = 8.0 + shopData.upgrades.magnet * 3;
+          addPopup(pu.x, py - 24, "COIN MAGNET!", "#facc15");
+          spawnParticles(pu.x, py, "#facc15", 16, 1.0);
+        } else {
+          sonic.shield = true;
+          addPopup(pu.x, py - 24, "SHIELD!", "#38bdf8");
+          spawnParticles(pu.x, py, "#38bdf8", 16, 1.0);
+        }
+      }
+    }
+
+    // Enemies
+    for (const en of enemies) {
+      en.x -= dx - en.vx * dt * enemyTimeScale;
+      en.anim += dt * 8 * enemyTimeScale;
+      if (en.type === "buzzbot") {
+        en.y = en.baseY + Math.sin(en.anim * 0.7) * 16;
+      }
+      if (!en.alive) continue;
+
+      const ex = en.x - en.w / 2;
+      const ey = en.type === "buzzbot" ? en.y - en.h / 2 : en.y - en.h;
+
+      if (rectsOverlap(sx, sy, hitW, hitH, ex, ey, en.w, en.h)) {
+        const attacking = sonicBall || boostTimer > 0 || superActive;
+        if (attacking) {
+          en.alive = false;
+          const isKnux = ch.id === "knuckles";
+          const bonusPts = isKnux ? 300 : 150;
+          const bonusCoins = isKnux ? 4 : 2;
+          const bankGain = bonusCoins * getCoinBankMultiplier();
+          enemiesSmashed += 1;
+          score += bonusPts;
+          coins += bonusCoins;
+          totalCoinsCollected += bonusCoins;
+          runBankCoinsEarned += bankGain;
+          shopData.bankCoins += bankGain;
+          addSuperCharge(22);
+          saveShopData();
+          pushEggman(isKnux ? -44 : -24);
+          if (Math.random() < 0.65) eggmanSay("HEY! MY ROBOTS!");
+          if (!sonic.grounded && !sonic.rolling && !superActive) {
+            sonic.vy = -560;
+            sonic.jumpsLeft = Math.max(1, sonic.jumpsLeft);
+          }
+          AudioEngine.enemyPop();
+          triggerShake(5, 0.16);
+          spawnParticles(en.x, ey + en.h / 2, "#fb923c", 18, 1.1);
+          spawnParticles(en.x, ey + en.h / 2, "#fde047", 10, 0.9);
+          addPopup(en.x, ey - 10, isKnux ? "+300 POWER SMASH!" : "+150 SMASH!", "#fb923c");
+        } else {
+          handlePlayerHit("A robot badnik stopped Sonic with 0 coins!");
+        }
+      }
+    }
+
+    // Spikes (Super Powers smash right through spikes!)
+    for (let i = spikes.length - 1; i >= 0; i--) {
+      const sp = spikes[i];
+      sp.x -= dx;
+      if (rectsOverlap(sx + 4, sy + 4, hitW - 8, hitH - 4, sp.x + 4, sp.y - sp.h + 6, sp.w - 8, sp.h - 6)) {
+        if (superActive) {
+          spikes.splice(i, 1);
+          score += 75;
+          AudioEngine.enemyPop();
+          spawnParticles(sp.x + sp.w / 2, sp.y - 12, ch.trail, 14, 1.0);
+          addPopup(sp.x + 12, sp.y - 36, "SMASHED!", ch.trail);
+        } else {
+          handlePlayerHit("Sonic hit a spike trap with 0 coins!");
+        }
+      }
+    }
+
+    // Dr. Eggman pursuit & boss attacks update (skip during Ending Cutscene!)
+    if (storyPhase !== "cutscene") {
+    if (eggman.hitFlashTimer > 0) eggman.hitFlashTimer -= dt;
+
+    if (boostTimer > 0) {
+      pushEggman(-22 * dt);
+    } else if (eggman.laserState === "idle") {
+      // Gentle persistent chase pressure
+      pushEggman(5.0 * dt);
+    }
+    eggman.x += (eggman.targetX - eggman.x) * Math.min(1, dt * 3.5);
+
+    const desiredEggY = eggman.laserState !== "idle"
+      ? eggman.laserY
+      : Math.min(GROUND_Y - 68, Math.max(150, sonic.y - 76)) + Math.sin(worldTime * 4) * 9;
+    eggman.y += (desiredEggY - eggman.y) * Math.min(1, dt * (eggman.laserState !== "idle" ? 9 : 4.5));
+
+    const closeness = Math.max(0, (eggman.x - 115) / (eggman.maxX - 115));
+    eggman.clawReach += (closeness * 26 - eggman.clawReach) * Math.min(1, dt * 6);
+
+    // Boss attack scheduler (more counter-kickable bombs during Final Boss!)
+    const bossDt = dt * enemyTimeScale;
+    if (eggman.laserState === "idle") {
+      eggman.attackTimer -= bossDt;
+      if (eggman.attackTimer <= 0 && eggman.hitFlashTimer <= 0) {
+        const nextDelay = storyPhase === "boss"
+          ? 2.6 + Math.random() * 1.2
+          : Math.max(4.6, 7.2 - zoneIndex * 0.8) + Math.random() * 2.2;
+        eggman.attackTimer = nextDelay;
+
+        const bombChance = storyPhase === "boss" ? 0.72 : 0.56;
+        if (Math.random() < bombChance) {
+          // Attack 1: Lob a bouncing Egg Bomb ahead of Sonic!
+          eggBombs.push({
+            x: eggman.x + 28,
+            y: eggman.y - 8,
+            vx: 315 + Math.random() * 65,
+            vy: -550,
+            bounced: false,
+            reflected: false,
+            age: 0,
+            spin: 0,
+          });
+          AudioEngine.bombThrow();
+          eggmanSay("CATCH THIS BOMB!", 1.8);
+          spawnParticles(eggman.x + 30, eggman.y - 6, "#fb923c", 8, 0.7);
+        } else {
+          // Attack 2: Charge up the Egg Laser!
+          const lowBeam = Math.random() < 0.62;
+          eggman.laserState = "charging";
+          eggman.laserTimer = 1.25;
+          eggman.laserY = lowBeam ? GROUND_Y - 22 : GROUND_Y - 78;
+          eggman.laserHitPlayer = false;
+          AudioEngine.laserCharge();
+          eggmanSay(lowBeam ? "LASER LOW! JUMP!" : "LASER HIGH! DUCK!", 1.5);
+        }
+      }
+    } else if (eggman.laserState === "charging") {
+      eggman.laserTimer -= bossDt;
+      if (eggman.laserTimer <= 0) {
+        eggman.laserState = "firing";
+        eggman.laserTimer = 0.48;
+        AudioEngine.laserFire();
+        triggerShake(5, 0.22);
+      }
+    } else if (eggman.laserState === "firing") {
+      eggman.laserTimer -= bossDt;
+      // Check laser collision with Sonic
+      if (
+        !eggman.laserHitPlayer &&
+        eggman.laserY + 9 > sy &&
+        eggman.laserY - 9 < sy + hitH &&
+        sonic.x > eggman.x + 20
+      ) {
+        eggman.laserHitPlayer = true;
+        handlePlayerHit("Dr. Eggman's laser zapped Sonic with 0 coins!");
+      }
+      if (eggman.laserTimer <= 0) {
+        eggman.laserState = "idle";
+        if (!eggman.laserHitPlayer && mode === "playing") {
+          score += 100;
+          addPopup(sonic.x, sonic.y - 72, "LASER DODGED! +100", "#67e8f9");
+        }
+      }
+    }
+
+    // Update Egg Bombs (bouncing & counter-kickable back at Eggman!)
+    for (let i = eggBombs.length - 1; i >= 0; i--) {
+      const b = eggBombs[i];
+      b.age += dt;
+      b.spin += dt * (b.reflected ? -18 : 9);
+
+      if (b.reflected) {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vy += 450 * dt;
+        // Cyan counter trail
+        if (Math.random() < 0.7) {
+          particles.push({
+            x: b.x,
+            y: b.y,
+            vx: 40,
+            vy: (Math.random() - 0.5) * 40,
+            r: 4,
+            color: "#38bdf8",
+            life: 0.2,
+            maxLife: 0.2,
+          });
+        }
+        // Hit Dr. Eggman!
+        if (Math.hypot(b.x - eggman.x, b.y - eggman.y) < 52) {
+          eggBombs.splice(i, 1);
+          const bankGain = 5 * getCoinBankMultiplier();
+          score += 250;
+          coins += 5;
+          totalCoinsCollected += 5;
+          runBankCoinsEarned += bankGain;
+          shopData.bankCoins += bankGain;
+          saveShopData();
+          if (storyPhase === "boss") {
+            damageBoss("DIRECT HIT!");
+          } else {
+            eggman.hitFlashTimer = 0.8;
+            eggman.laserState = "idle";
+            pushEggman(-100);
+            AudioEngine.bossHit();
+            triggerShake(10, 0.3);
+            spawnParticles(eggman.x, eggman.y, "#f97316", 26, 1.3);
+            spawnParticles(eggman.x, eggman.y, "#fde047", 16, 1.1);
+            eggmanSay("OW!! MY EGG MOBILE!", 2.4);
+            addPopup(eggman.x + 35, eggman.y - 48, `BOSS HIT! +250 & +${bankGain} COINS!`, "#fde047");
+          }
+          continue;
+        }
+      } else {
+        b.vy += 1200 * bossDt;
+        if (b.bounced) {
+          b.x -= dx * 0.75 * enemyTimeScale;
+        } else {
+          b.x += b.vx * bossDt;
+        }
+        b.y += b.vy * bossDt;
+
+        if (b.y >= GROUND_Y - 16) {
+          b.y = GROUND_Y - 16;
+          b.vy = -340;
+          b.bounced = true;
+          spawnParticles(b.x, GROUND_Y - 2, "#f97316", 6, 0.6);
+        }
+
+        // Interaction with Sonic (after 0.28s launch grace)
+        if (b.age > 0.28 && Math.hypot(b.x - sonic.x, b.y - (sonic.y - 26)) < 36) {
+          if (sonicBall || boostTimer > 0 || superActive) {
+            // Bounce the bomb straight back at Dr. Eggman!!
+            b.reflected = true;
+            const aimDx = eggman.x - b.x;
+            const aimDy = eggman.y - b.y;
+            const aimDist = Math.max(1, Math.hypot(aimDx, aimDy));
+            b.vx = (aimDx / aimDist) * 620;
+            b.vy = (aimDy / aimDist) * 620 - 60;
+            if (!sonic.grounded && !sonic.rolling) {
+              sonic.vy = -520;
+              sonic.jumpsLeft = Math.max(1, sonic.jumpsLeft);
+            }
+            AudioEngine.bombReflect();
+            triggerShake(4, 0.14);
+            spawnParticles(b.x, b.y, "#38bdf8", 14, 0.9);
+            addPopup(b.x, b.y - 26, "COUNTER KICK!", "#38bdf8");
+          } else {
+            // Explodes on Sonic!
+            eggBombs.splice(i, 1);
+            spawnParticles(b.x, b.y, "#f97316", 20, 1.2);
+            handlePlayerHit("Dr. Eggman's bomb blasted Sonic with 0 coins!");
+            continue;
+          }
+        }
+      }
+
+      if (b.x < -80 || b.x > W + 120 || b.y > H + 80 || b.age > 8) {
+        eggBombs.splice(i, 1);
+      }
+    }
+
+    if (eggman.tauntTimer > 0) {
+      eggman.tauntTimer -= dt;
+    } else {
+      eggman.tauntCooldown -= dt;
+      if (eggman.tauntCooldown <= 0) {
+        const taunts = eggman.x > 145
+          ? ["ALMOST GOT YOU!", "I'M RIGHT BEHIND YOU!", "GIVE ME THOSE COINS!"]
+          : ["YOU CAN'T ESCAPE!", "GET BACK HERE!", "FULL SPEED AHEAD!"];
+        eggmanSay(taunts[Math.floor(Math.random() * taunts.length)], 2.1);
+        eggman.tauntCooldown = 7 + Math.random() * 5;
+      }
+    }
+
+    // Thruster smoke particles behind Eggman (darker smoke if damaged!)
+    if (Math.random() < (eggman.hitFlashTimer > 0 ? 0.85 : 0.35)) {
+      particles.push({
+        x: eggman.x - 36,
+        y: eggman.y + 8 + (Math.random() - 0.5) * 8,
+        vx: -110 - Math.random() * 60,
+        vy: (Math.random() - 0.5) * 30 - (eggman.hitFlashTimer > 0 ? 40 : 0),
+        r: eggman.hitFlashTimer > 0 ? 5 + Math.random() * 4 : 3 + Math.random() * 3,
+        color: eggman.hitFlashTimer > 0 ? "#475569" : (Math.random() < 0.5 ? "#fb923c" : "#cbd5e1"),
+        life: 0.3,
+        maxLife: 0.3,
+      });
+    }
+
+    // Check if Eggman catches up to Sonic
+    if (eggman.x >= sonic.x - 42 && sonic.invulnTimer <= 0) {
+      handlePlayerHit("Dr. Eggman caught Sonic!", true);
+    }
+    } // end non-cutscene Eggman block
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      p.vy += 450 * dt;
+      p.x += p.vx * dt - dx * 0.25;
+      p.y += p.vy * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.life -= dt;
+      pop.y -= 55 * dt;
+      if (pop.life <= 0) popups.splice(i, 1);
+    }
+
+    // Prune off-screen entities
+    platforms = platforms.filter((p) => p.x + p.w > -100);
+    coinItems = coinItems.filter((c) => !c.collected && c.x > -80);
+    enemies = enemies.filter((e) => e.alive && e.x > -120);
+    spikes = spikes.filter((s) => s.x + s.w > -80);
+    springs = springs.filter((s) => s.x + s.w > -80);
+    boostPads = boostPads.filter((b) => b.x + b.w > -100);
+    powerups = powerups.filter((p) => !p.collected && p.x > -80);
+
+    updateHud();
+  }
+
+  // ==================== DRAWING ====================
+
+  function drawBackground() {
+    const z = ZONES[zoneIndex];
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, z.skyTop);
+    sky.addColorStop(0.58, z.skyMid);
+    sky.addColorStop(1, z.skyBot);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, GROUND_Y);
+
+    // Stars in Starlight Zone
+    if (z.stars) {
+      for (const st of stars) {
+        const alpha = 0.4 + 0.6 * Math.abs(Math.sin(worldTime * 2.5 + st.phase));
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Sun
+      const sunGrad = ctx.createRadialGradient(800, 92, 10, 800, 92, 74);
+      sunGrad.addColorStop(0, "rgba(254, 249, 195, 0.95)");
+      sunGrad.addColorStop(0.45, "rgba(253, 224, 71, 0.4)");
+      sunGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(800, 92, 74, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Parallax clouds
+    const cloudOffset = (distance * 0.08) % (W + 240);
+    ctx.fillStyle = z.stars ? "rgba(148, 163, 184, 0.16)" : "rgba(255, 255, 255, 0.82)";
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 250 - cloudOffset + W + 240) % (W + 240)) - 120;
+      const cy = 62 + (i % 3) * 34;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.arc(cx + 24, cy - 8, 30, 0, Math.PI * 2);
+      ctx.arc(cx + 52, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Far mountains
+    const farOff = (distance * 0.14) % 320;
+    ctx.fillStyle = z.mountainFar;
+    for (let x = -320; x < W + 320; x += 320) {
+      const mx = x - farOff;
+      ctx.beginPath();
+      ctx.moveTo(mx, GROUND_Y - 70);
+      ctx.lineTo(mx + 130, GROUND_Y - 210);
+      ctx.lineTo(mx + 250, GROUND_Y - 125);
+      ctx.lineTo(mx + 320, GROUND_Y - 70);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Shimmering ocean band
+    ctx.fillStyle = z.ocean;
+    ctx.fillRect(0, GROUND_Y - 78, W, 78);
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    const waveOff = (distance * 0.25) % 80;
+    for (let x = -80; x < W + 80; x += 80) {
+      ctx.fillRect(x - waveOff, GROUND_Y - 62, 34, 4);
+      ctx.fillRect(x - waveOff + 30, GROUND_Y - 40, 26, 3);
+    }
+
+    // Near rolling hills & palm trees
+    const hillOff = (distance * 0.36) % 300;
+    for (let x = -300; x < W + 300; x += 300) {
+      const hx = x - hillOff;
+      ctx.fillStyle = z.mountainNear;
+      ctx.beginPath();
+      ctx.arc(hx + 150, GROUND_Y + 25, 160, Math.PI, 0);
+      ctx.fill();
+
+      ctx.fillStyle = z.hillAccent;
+      ctx.beginPath();
+      ctx.arc(hx + 150, GROUND_Y + 40, 130, Math.PI, 0);
+      ctx.fill();
+
+      // Palm tree on hill crest
+      drawPalmTree(hx + 150, GROUND_Y - 84);
+    }
+
+    // Speed lines during turbo boost
+    if (boostTimer > 0) {
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.45)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const ly = 35 + ((i * 43 + worldTime * 190) % (GROUND_Y - 50));
+        const lx = W - ((worldTime * 1500 + i * 170) % (W + 200));
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + 90, ly);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawPalmTree(x, baseY) {
+    // Trunk
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(x, baseY);
+    ctx.quadraticCurveTo(x + 12, baseY - 38, x + 4, baseY - 72);
+    ctx.stroke();
+
+    // Fronds
+    const topX = x + 4;
+    const topY = baseY - 72;
+    ctx.fillStyle = "#16a34a";
+    const angles = [-2.5, -1.9, -1.2, -0.4, 0.2];
+    for (const a of angles) {
+      ctx.save();
+      ctx.translate(topX, topY);
+      ctx.rotate(a + Math.sin(worldTime * 3 + x * 0.01) * 0.06);
+      ctx.beginPath();
+      ctx.ellipse(20, 0, 22, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawGround() {
+    const z = ZONES[zoneIndex];
+    const tile = 36;
+    const offset = distance % (tile * 2);
+
+    // Classic Green Hill checkered dirt
+    for (let row = 0; row < 4; row++) {
+      for (let col = -2; col < W / tile + 3; col++) {
+        const tx = col * tile - offset;
+        const ty = GROUND_Y + 14 + row * tile;
+        const isA = (col + row) % 2 === 0;
+        ctx.fillStyle = isA ? z.dirtA : z.dirtB;
+        ctx.fillRect(tx, ty, tile + 1, tile + 1);
+      }
+    }
+
+    // Lush grass top strip
+    ctx.fillStyle = z.grassTop;
+    ctx.fillRect(0, GROUND_Y, W, 16);
+    ctx.fillStyle = z.grassEdge;
+    ctx.fillRect(0, GROUND_Y + 14, W, 5);
+
+    // Grass tufts / zigzag edge
+    const zig = 24;
+    const zOff = distance % zig;
+    ctx.fillStyle = z.grassTop;
+    for (let x = -zig; x < W + zig; x += zig) {
+      ctx.beginPath();
+      ctx.moveTo(x - zOff, GROUND_Y + 14);
+      ctx.lineTo(x - zOff + zig / 2, GROUND_Y + 24);
+      ctx.lineTo(x - zOff + zig, GROUND_Y + 14);
+      ctx.fill();
+    }
+  }
+
+  function drawPlatforms() {
+    const z = ZONES[zoneIndex];
+    for (const p of platforms) {
+      // Drop shadow
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.fillRect(p.x + 4, p.y + 6, p.w, p.h);
+
+      // Checkered underside
+      ctx.fillStyle = z.dirtA;
+      ctx.fillRect(p.x, p.y + 10, p.w, p.h - 10);
+      ctx.fillStyle = z.dirtB;
+      for (let sx = p.x; sx < p.x + p.w - 16; sx += 32) {
+        ctx.fillRect(sx, p.y + 10, 16, p.h - 10);
+      }
+
+      // Grass top
+      ctx.fillStyle = z.grassTop;
+      ctx.fillRect(p.x - 2, p.y, p.w + 4, 11);
+      ctx.fillStyle = "#86efac";
+      ctx.fillRect(p.x, p.y, p.w, 3);
+    }
+  }
+
+  function drawCoin(x, y, alpha = 1, isGem = false) {
+    if (isGem) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y + Math.sin(worldTime * 8 + x * 0.03) * 4);
+      // Diamond Mega Gem glow
+      ctx.fillStyle = "rgba(34, 211, 238, 0.35)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.fill();
+      // Faceted diamond shape
+      ctx.fillStyle = "#22d3ee";
+      ctx.strokeStyle = "#ecfeff";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(13, -3);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-13, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f472b6";
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(6, -2);
+      ctx.lineTo(0, 7);
+      ctx.lineTo(-6, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    const spinScale = Math.max(0.22, Math.abs(Math.cos(worldTime * 6 + x * 0.02)));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.scale(spinScale, 1);
+
+    // Outer golden glow
+    ctx.fillStyle = "rgba(250, 204, 21, 0.28)";
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Coin ring body
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner shine
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(-3, -3, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Star/emblem center
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawSprings() {
+    for (const sp of springs) {
+      const lift = Math.max(0, sp.bounceAnim) * 14;
+      // Yellow spring coil
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(sp.x + 8, sp.y);
+      ctx.lineTo(sp.x + sp.w - 8, sp.y - 6 - lift * 0.4);
+      ctx.lineTo(sp.x + 8, sp.y - 12 - lift * 0.7);
+      ctx.lineTo(sp.x + sp.w - 8, sp.y - 18 - lift);
+      ctx.stroke();
+
+      // Base
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(sp.x + 4, sp.y - 5, sp.w - 8, 5);
+
+      // Red pad top
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(sp.x, sp.y - 24 - lift, sp.w, 10);
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(sp.x + 12, sp.y - 23 - lift, sp.w - 24, 4);
+    }
+  }
+
+  function drawBoostPads() {
+    for (const bp of boostPads) {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(bp.x, bp.y - 8, bp.w, 8);
+      // Glowing animated chevrons
+      const pulse = Math.floor(worldTime * 14) % 3;
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i === pulse ? "#fef08a" : "#38bdf8";
+        const cx = bp.x + 10 + i * 20;
+        ctx.beginPath();
+        ctx.moveTo(cx, bp.y - 10);
+        ctx.lineTo(cx + 12, bp.y - 5);
+        ctx.lineTo(cx, bp.y);
+        ctx.lineTo(cx + 5, bp.y - 5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawSpikes() {
+    for (const sp of spikes) {
+      const count = 3;
+      const each = sp.w / count;
+      for (let i = 0; i < count; i++) {
+        const sx = sp.x + i * each;
+        ctx.fillStyle = "#cbd5e1";
+        ctx.beginPath();
+        ctx.moveTo(sx, sp.y);
+        ctx.lineTo(sx + each / 2, sp.y - sp.h);
+        ctx.lineTo(sx + each, sp.y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#64748b";
+        ctx.beginPath();
+        ctx.moveTo(sx + each / 2, sp.y - sp.h);
+        ctx.lineTo(sx + each, sp.y);
+        ctx.lineTo(sx + each / 2, sp.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(sp.x - 2, sp.y - 5, sp.w + 4, 5);
+    }
+  }
+
+  function drawPowerups() {
+    for (const pu of powerups) {
+      if (pu.collected) continue;
+      const py = pu.y + Math.sin(pu.bob) * 7;
+      ctx.save();
+      ctx.translate(pu.x, py);
+
+      // Glowing bubble
+      const color = pu.type === "magnet" ? "#facc15" : "#38bdf8";
+      ctx.fillStyle = pu.type === "magnet" ? "rgba(250, 204, 21, 0.25)" : "rgba(56, 189, 248, 0.25)";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "bold 20px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff";
+      ctx.fillText(pu.type === "magnet" ? "🧲" : "🛡", 0, 1);
+
+      ctx.restore();
+    }
+  }
+
+  function drawEnemies() {
+    for (const en of enemies) {
+      if (!en.alive) continue;
+      ctx.save();
+      if (en.type === "motobug") {
+        // Classic red ladybug robot
+        const cx = en.x;
+        const cy = en.y - 16;
+
+        // Wheel
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.arc(cx, en.y - 9, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#94a3b8";
+        ctx.beginPath();
+        ctx.arc(cx, en.y - 9, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Red shell
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(cx + 2, cy, 18, Math.PI, 0);
+        ctx.fill();
+
+        // Black spots
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(cx + 4, cy - 8, 4, 0, Math.PI * 2);
+        ctx.arc(cx + 12, cy - 4, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Robot face (left-facing)
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.arc(cx - 12, cy - 3, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Angry yellow eye
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(cx - 15, cy - 4, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Exhaust puff
+        if (Math.sin(en.anim * 2) > 0) {
+          ctx.fillStyle = "rgba(226, 232, 240, 0.7)";
+          ctx.beginPath();
+          ctx.arc(cx + 24, cy - 2, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Flying Buzz-bot
+        const cx = en.x;
+        const cy = en.y;
+        const wingFlap = Math.sin(en.anim * 3.5) * 8;
+
+        // Wings
+        ctx.fillStyle = "rgba(186, 230, 253, 0.85)";
+        ctx.beginPath();
+        ctx.ellipse(cx + 4, cy - 14 + wingFlap * 0.5, 13, 6, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Striped wasp body
+        ctx.fillStyle = "#eab308";
+        ctx.beginPath();
+        ctx.ellipse(cx + 6, cy + 2, 16, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(cx + 1, cy - 7, 5, 18);
+        ctx.fillRect(cx + 10, cy - 6, 5, 16);
+
+        // Blue head
+        ctx.fillStyle = "#2563eb";
+        ctx.beginPath();
+        ctx.arc(cx - 12, cy - 1, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing red eye
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(cx - 16, cy - 2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawSonic() {
+    const ch = getActiveChar();
+
+    // Motion afterimage trail (uses equipped Shop Trail!)
+    for (let i = 0; i < sonic.trail.length; i++) {
+      const t = sonic.trail[i];
+      ctx.save();
+      ctx.globalAlpha = (t.life / 0.18) * 0.44;
+      let col = ch.trail;
+      if (shopData.selectedTrail === "rainbow") {
+        col = `hsl(${Math.floor((worldTime * 360 + i * 45) % 360)}, 95%, 60%)`;
+      } else if (shopData.selectedTrail === "fire") {
+        col = "#f97316";
+      } else if (shopData.selectedTrail === "electric") {
+        col = "#38bdf8";
+      } else if (shopData.selectedTrail === "galaxy") {
+        col = "#a855f7";
+      } else if (shopData.selectedTrail === "crown") {
+        col = "#fde047";
+      }
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.ball ? 20 : 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Blinking when invulnerable
+    if (sonic.invulnTimer > 0 && Math.floor(sonic.invulnTimer * 18) % 2 === 0) {
+      return;
+    }
+
+    const x = sonic.x;
+    const y = sonic.y;
+    const isBall = !sonic.grounded || sonic.rolling;
+
+    ctx.save();
+
+    // Super Sonic / Hyper Shadow / Silver aura!
+    if (ch.id === "supersonic" || ch.id === "hypershadow" || ch.id === "silver") {
+      const auraR = 31 + Math.sin(worldTime * 14) * 4;
+      const g = ctx.createRadialGradient(x, y - 28, 6, x, y - 28, auraR + 12);
+      if (ch.id === "hypershadow") {
+        g.addColorStop(0, "rgba(254, 240, 138, 0.5)");
+        g.addColorStop(0.55, "rgba(239, 68, 68, 0.35)");
+        g.addColorStop(1, "rgba(239, 68, 68, 0)");
+      } else if (ch.id === "silver") {
+        g.addColorStop(0, "rgba(34, 211, 238, 0.4)");
+        g.addColorStop(1, "rgba(34, 211, 238, 0)");
+      } else {
+        g.addColorStop(0, "rgba(254, 240, 138, 0.5)");
+        g.addColorStop(1, "rgba(250, 204, 21, 0)");
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y - 28, auraR + 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Ground shadow
+    if (y <= GROUND_Y) {
+      const shadowScale = Math.max(0.25, 1 - (GROUND_Y - y) / 260);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(x, GROUND_Y + 3, 20 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (isBall) {
+      // Supersonic spinning ball (colored per character!)
+      const cy = y - 21;
+      ctx.translate(x, cy);
+
+      // Tails propeller blur above him when jumping!
+      if (ch.id === "tails" && !sonic.grounded) {
+        ctx.fillStyle = "rgba(254, 240, 138, 0.75)";
+        ctx.beginPath();
+        ctx.ellipse(0, -24, 22 + Math.sin(worldTime * 45) * 6, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.rotate(sonic.spinAngle);
+
+      // Outer electric glow
+      ctx.fillStyle = ch.trail;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Main ball
+      ctx.fillStyle = ch.primary;
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spinning spiky rim accents
+      ctx.fillStyle = ch.accent;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
+        ctx.lineTo(Math.cos(a + 0.3) * 24, Math.sin(a + 0.3) * 24);
+        ctx.lineTo(Math.cos(a + 0.6) * 16, Math.sin(a + 0.6) * 16);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // White speed highlight arc
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 1.15);
+      ctx.stroke();
+    } else {
+      // Full Running Character!
+      const bob = Math.abs(Math.sin(sonic.runCycle)) * 4;
+      const lean = currentSpeed > 380 ? 0.2 : 0.09;
+      ctx.translate(x, y - bob);
+      ctx.rotate(lean);
+
+      // Tails' twin wagging fluffy tails behind him!
+      if (ch.id === "tails") {
+        for (let t = 0; t < 2; t++) {
+          const wag = Math.sin(worldTime * 18 + t * Math.PI) * 0.32;
+          ctx.save();
+          ctx.translate(-8, -18);
+          ctx.rotate(-0.4 + t * 0.45 + wag);
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.ellipse(-14, 0, 16, 6.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(-24, 0, 7, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Shadow / Hyper Shadow / Metal Sonic jet flames!
+      if (ch.id === "shadow" || ch.id === "hypershadow") {
+        ctx.fillStyle = "rgba(249, 115, 22, 0.85)";
+        ctx.beginPath();
+        ctx.ellipse(-16, -4, 12 + Math.sin(worldTime * 35) * 4, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id === "metalsonic") {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.9)";
+        ctx.beginPath();
+        ctx.ellipse(-20, -24, 14 + Math.sin(worldTime * 40) * 5, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id === "blaze") {
+        // Swishing purple cat tail with flaming tip
+        ctx.strokeStyle = "#9333ea";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -18);
+        ctx.quadraticCurveTo(-24, -22 + Math.sin(worldTime * 14) * 6, -30, -28);
+        ctx.stroke();
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(-31, -29, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Fast running legs (figure-8 blur at high speed!)
+      const fastBlur = currentSpeed > 370 || boostTimer > 0;
+      if (fastBlur) {
+        ctx.strokeStyle = ch.id === "knuckles" ? "rgba(22, 163, 74, 0.85)" : (ch.id === "shadow" ? "rgba(239, 68, 68, 0.9)" : "rgba(239, 68, 68, 0.85)");
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.ellipse(-2, -10, 18, 9, Math.sin(sonic.runCycle * 2) * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(-2, -10, 12, 5, -Math.sin(sonic.runCycle * 2) * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const legA = Math.sin(sonic.runCycle) * 14;
+        const legB = Math.sin(sonic.runCycle + Math.PI) * 14;
+        drawShoe(-4 + legB, -7 + Math.max(0, -Math.cos(sonic.runCycle + Math.PI) * 5), ch.shoe);
+        drawShoe(2 + legA, -7 + Math.max(0, -Math.cos(sonic.runCycle) * 5), ch.shoe);
+      }
+
+      // Back arm
+      ctx.strokeStyle = ch.id === "sonic" || ch.id === "supersonic" ? "#fed7aa" : ch.primary;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-4, -28);
+      ctx.lineTo(-18, -22 + Math.sin(sonic.runCycle) * 4);
+      ctx.stroke();
+
+      // Torso
+      ctx.fillStyle = ch.primary;
+      ctx.beginPath();
+      ctx.ellipse(0, -25, 11, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Belly / chest accent
+      if (ch.id === "knuckles") {
+        // White crescent on chest
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(3, -30, 6, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+      } else if (ch.id === "amy") {
+        // Classic red dress
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.moveTo(-9, -32);
+        ctx.lineTo(10, -32);
+        ctx.lineTo(14, -12);
+        ctx.lineTo(-13, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-13, -15, 27, 3);
+      } else if (ch.id === "metalsonic") {
+        // Glowing yellow chest turbine
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(4, -25, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(4, -25, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = ch.belly;
+        ctx.beginPath();
+        ctx.ellipse(4, -25, 6.5, 9, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Front arm + glove (Knuckles spiked gloves, Amy Piko-Piko Hammer!)
+      ctx.strokeStyle = ch.id === "sonic" || ch.id === "supersonic" || ch.id === "amy" ? "#fed7aa" : ch.primary;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(2, -28);
+      ctx.lineTo(-16, -18 - Math.sin(sonic.runCycle) * 4);
+      ctx.stroke();
+      ctx.fillStyle = ch.id === "metalsonic" ? "#94a3b8" : "#ffffff";
+      const gloveR = ch.id === "knuckles" ? 7.5 : 5.5;
+      ctx.beginPath();
+      ctx.arc(-18, -17 - Math.sin(sonic.runCycle) * 4, gloveR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Amy's Piko-Piko Hammer carried on her run!
+      if (ch.id === "amy") {
+        ctx.save();
+        ctx.translate(-18, -18 - Math.sin(sonic.runCycle) * 4);
+        ctx.rotate(-0.6);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-2, -20, 4, 22);
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(-11, -28, 22, 11);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-12, -27, 4, 9);
+        ctx.fillRect(8, -27, 4, 9);
+        ctx.restore();
+      }
+
+      // Character-specific head quills / dreadlocks / hair / tufts!
+      ctx.fillStyle = ch.primary;
+      if (ch.id === "knuckles") {
+        // Swept echidna dreadlocks
+        ctx.beginPath();
+        ctx.ellipse(-9, -39, 10, 14, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(-15, -35, 8, 12, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id === "amy") {
+        // Pink curved bob quills
+        ctx.beginPath();
+        ctx.ellipse(-8, -40, 10, 12, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id === "blaze") {
+        // High sweeping royal ponytail
+        ctx.beginPath();
+        ctx.moveTo(-4, -52);
+        ctx.lineTo(-26, -60);
+        ctx.lineTo(-14, -44);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(-6, -51, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id === "silver") {
+        // Iconic upturned leaf-like psychic forehead quills + back quills!
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(4, -54);
+        ctx.lineTo(18, -68);
+        ctx.lineTo(14, -50);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-2, -52);
+        ctx.lineTo(2, -68);
+        ctx.lineTo(10, -52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-4, -44);
+        ctx.lineTo(-26, -48);
+        ctx.lineTo(-8, -36);
+        ctx.closePath();
+        ctx.fill();
+      } else if (ch.id === "tails") {
+        // Cute forehead fox tuft
+        ctx.fillStyle = ch.head;
+        ctx.beginPath();
+        ctx.moveTo(10, -54);
+        ctx.lineTo(22, -57);
+        ctx.lineTo(13, -47);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Sonic / Shadow / Super Sonic / Metal Sonic / Hyper Shadow quills!
+        const liftUp = (ch.id === "supersonic" || ch.id === "hypershadow") ? -10 : 0;
+        // Top quill
+        ctx.beginPath();
+        ctx.moveTo(4, -52);
+        ctx.lineTo(-28, -56 + liftUp);
+        ctx.lineTo(-6, -40);
+        ctx.closePath();
+        ctx.fill();
+        // Middle quill
+        ctx.beginPath();
+        ctx.moveTo(0, -44);
+        ctx.lineTo(-30, -42 + liftUp * 0.6);
+        ctx.lineTo(-6, -34);
+        ctx.closePath();
+        ctx.fill();
+        // Lower quill
+        ctx.beginPath();
+        ctx.moveTo(-2, -37);
+        ctx.lineTo(-24, -30 + liftUp * 0.3);
+        ctx.lineTo(-4, -29);
+        ctx.closePath();
+        ctx.fill();
+
+        // Shadow & Hyper Shadow signature red quill stripes!
+        if (ch.id === "shadow" || ch.id === "hypershadow") {
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-2, -50);
+          ctx.lineTo(-24, -54 + liftUp);
+          ctx.moveTo(-4, -41);
+          ctx.lineTo(-25, -40 + liftUp * 0.6);
+          ctx.stroke();
+        }
+      }
+
+      // Head
+      ctx.fillStyle = ch.head;
+      ctx.beginPath();
+      ctx.arc(3, -43, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Amy's red headband / Blaze's forehead ruby gem
+      if (ch.id === "amy") {
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(3, -43, 13.5, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.stroke();
+      } else if (ch.id === "blaze") {
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(10, -52, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ear (larger fox ear for Tails, none showing for Knuckles)
+      if (ch.id !== "knuckles") {
+        const earH = ch.id === "tails" ? 13 : 9;
+        ctx.fillStyle = ch.head;
+        ctx.beginPath();
+        ctx.moveTo(-3, -53);
+        ctx.lineTo(3, -54 - earH);
+        ctx.lineTo(10, -52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = ch.muzzle;
+        ctx.beginPath();
+        ctx.moveTo(0, -53);
+        ctx.lineTo(3, -53 - earH * 0.65);
+        ctx.lineTo(6, -53);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Big expressive eyes (Metal Sonic gets black robotic visor + glowing red eye!)
+      if (ch.id === "metalsonic") {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(10, -45, 8, 7, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.ellipse(12, -45, 4.2, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(10, -45, 7, 9, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = ch.eye;
+        ctx.beginPath();
+        ctx.ellipse(12, -45, 3.2, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(12.5, -45, 1.8, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eye shine
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(11.5, -47, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Muzzle & nose
+      ctx.fillStyle = ch.muzzle;
+      ctx.beginPath();
+      ctx.ellipse(12, -36, 9, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.ellipse(20, -39, 3.5, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Confident smirk
+      ctx.strokeStyle = "#7c2d12";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(11, -35, 4, 0.1, Math.PI * 0.7);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // Royal Golden Crown (if equipped in Trails & Crowns!)
+    if (shopData.selectedTrail === "crown") {
+      ctx.save();
+      const crownY = y - (isBall ? 52 : 70) + Math.sin(worldTime * 6) * 3;
+      ctx.translate(x + 2, crownY);
+      ctx.fillStyle = "#facc15";
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-12, 6);
+      ctx.lineTo(-14, -6);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(5, 0);
+      ctx.lineTo(14, -6);
+      ctx.lineTo(12, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(0, 1, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Shield bubble around runner
+    if (sonic.shield) {
+      ctx.save();
+      const pulse = 34 + Math.sin(worldTime * 8) * 2.5;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.9)";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y - 28, pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Magnet aura ring
+    if (sonic.magnetTimer > 0) {
+      ctx.save();
+      const mr = 42 + Math.sin(worldTime * 10) * 4;
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+      ctx.setLineDash([7, 7]);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, y - 28, mr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawShoe(x, y, shoeColor = "#dc2626") {
+    ctx.fillStyle = shoeColor;
+    ctx.beginPath();
+    ctx.ellipse(x + 3, y, 10, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = shoeColor === "#ffffff" ? "#dc2626" : "#ffffff";
+    ctx.fillRect(x, y - 5, 4, 10);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(x + 1, y - 1, 2.5, 2.5);
+  }
+
+  function drawEggman() {
+    const x = eggman.x;
+    const y = eggman.y;
+    const dangerPulse = eggman.x > 145 ? Math.sin(worldTime * 18) > 0 : Math.sin(worldTime * 6) > 0;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Rear jet thruster flame
+    const flameLen = 18 + Math.sin(worldTime * 35) * 8 + (eggman.x > 145 ? 10 : 0);
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.moveTo(-30, 0);
+    ctx.lineTo(-30 - flameLen, 8);
+    ctx.lineTo(-30, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.moveTo(-30, 3);
+    ctx.lineTo(-30 - flameLen * 0.6, 8);
+    ctx.lineTo(-30, 13);
+    ctx.closePath();
+    ctx.fill();
+
+    // Extending front grabber claw arm
+    const clawX = 32 + eggman.clawReach;
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(26, 8);
+    ctx.lineTo(clawX, 8);
+    ctx.stroke();
+
+    // Pincer jaws
+    const jawOpen = 6 + Math.abs(Math.sin(worldTime * 10)) * 7;
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(clawX, 8);
+    ctx.lineTo(clawX + 10, 8 - jawOpen);
+    ctx.lineTo(clawX + 18, 6 - jawOpen * 0.4);
+    ctx.moveTo(clawX, 8);
+    ctx.lineTo(clawX + 10, 8 + jawOpen);
+    ctx.lineTo(clawX + 18, 10 + jawOpen * 0.4);
+    ctx.stroke();
+
+    // Dr. Eggman seated in cockpit (back layer)
+    // Red jacket shoulders
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 18, 14, 0, Math.PI, 0);
+    ctx.fill();
+    // Yellow jacket buttons/trim
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(-10, -14, 4, 8);
+    ctx.fillRect(6, -14, 4, 8);
+
+    // Bald head
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath();
+    ctx.arc(2, -26, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shiny blue goggles
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-5, -33, 20, 8);
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(3, -29, 4.5, 0, Math.PI * 2);
+    ctx.arc(12, -29, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(4, -30.5, 1.5, 0, Math.PI * 2);
+    ctx.arc(13, -30.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Iconic spiky brown mustache
+    ctx.fillStyle = "#78350f";
+    ctx.beginPath();
+    ctx.moveTo(6, -21);
+    ctx.lineTo(-14, -22);
+    ctx.lineTo(-8, -17);
+    ctx.lineTo(-15, -13);
+    ctx.lineTo(4, -15);
+    ctx.lineTo(24, -13);
+    ctx.lineTo(18, -17);
+    ctx.lineTo(25, -21);
+    ctx.closePath();
+    ctx.fill();
+
+    // Round pink/red nose
+    ctx.fillStyle = "#fb7185";
+    ctx.beginPath();
+    ctx.arc(10, -23, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Egg Mobile main saucer shell
+    ctx.fillStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 36, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lower dark chassis
+    ctx.fillStyle = "#475569";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 28, 12, 0, 0, Math.PI);
+    ctx.fill();
+
+    // Cockpit rim
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 24, 7, 0, 0, Math.PI);
+    ctx.stroke();
+
+    // Yellow & black hazard stripe band
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-32, 3, 64, 9);
+    ctx.clip();
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(-32, 3, 64, 9);
+    ctx.fillStyle = "#0f172a";
+    for (let sx = -34; sx < 38; sx += 14) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 12);
+      ctx.lineTo(sx + 6, 3);
+      ctx.lineTo(sx + 12, 3);
+      ctx.lineTo(sx + 6, 12);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Glowing red headlight / beacon (flashes bright white when damaged!)
+    const hitFlash = eggman.hitFlashTimer > 0 && Math.floor(eggman.hitFlashTimer * 22) % 2 === 0;
+    if (hitFlash) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 38, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = dangerPulse || eggman.laserState !== "idle" ? "#ef4444" : "#991b1b";
+    ctx.beginPath();
+    ctx.arc(30, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    if (dangerPulse || eggman.laserState !== "idle") {
+      ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+      ctx.beginPath();
+      ctx.arc(30, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Comic taunt speech bubble
+    if (eggman.tauntTimer > 0 && eggman.tauntText && mode === "playing") {
+      ctx.save();
+      ctx.font = "900 13px 'Segoe UI', sans-serif";
+      const tw = ctx.measureText(eggman.tauntText).width;
+      const bw = tw + 18;
+      const bh = 24;
+      const bx = -bw / 2 + 12;
+      const by = -68;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.rect(bx, by, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+
+      // Speech tail
+      ctx.beginPath();
+      ctx.moveTo(4, by + bh);
+      ctx.lineTo(10, by + bh + 8);
+      ctx.lineTo(14, by + bh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#b91c1c";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(eggman.tauntText, bx + bw / 2, by + bh / 2 + 1);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawBossAttacks() {
+    // 1. Egg Laser (charging warning line or active blazing beam!)
+    if (eggman.laserState === "charging") {
+      const startX = eggman.x + 34;
+      const ly = eggman.laserY;
+      const pulse = 0.5 + 0.5 * Math.sin(worldTime * 34);
+
+      ctx.save();
+      // Dashed red/yellow target laser sight
+      ctx.strokeStyle = `rgba(239, 68, 68, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.moveTo(startX, ly);
+      ctx.lineTo(W, ly);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Growing charging energy orb at Eggman's cannon
+      const chargeR = 8 + (1.25 - eggman.laserTimer) * 14;
+      ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
+      ctx.beginPath();
+      ctx.arc(startX, ly, chargeR + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(startX, ly, chargeR * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (eggman.laserState === "firing") {
+      const startX = eggman.x + 34;
+      const ly = eggman.laserY;
+      const thick = 18 + Math.sin(worldTime * 55) * 4;
+
+      ctx.save();
+      // Outer red glow beam
+      ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
+      ctx.fillRect(startX, ly - thick, W - startX, thick * 2);
+      // Mid hot orange-red beam
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(startX, ly - thick * 0.55, W - startX, thick * 1.1);
+      // White-hot core
+      ctx.fillStyle = "#fef9c3";
+      ctx.fillRect(startX, ly - thick * 0.24, W - startX, thick * 0.48);
+      // Cannon flare
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(startX, ly, thick * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Bouncing Egg Bombs
+    for (const b of eggBombs) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      // Counter-kickable aura ring!
+      ctx.strokeStyle = b.reflected ? "rgba(56, 189, 248, 0.9)" : "rgba(250, 204, 21, 0.65)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21 + Math.sin(worldTime * 16) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.rotate(b.spin);
+
+      // Round dark metallic bomb shell
+      ctx.fillStyle = b.reflected ? "#0284c7" : "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Red Eggman stripe / core
+      ctx.fillStyle = b.reflected ? "#38bdf8" : "#ef4444";
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shine
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.beginPath();
+      ctx.arc(-5, -5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top fuse & glowing spark
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(4, -21);
+      ctx.stroke();
+
+      ctx.fillStyle = Math.sin(worldTime * 35) > 0 ? "#fef08a" : "#f97316";
+      ctx.beginPath();
+      ctx.arc(5, -22, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function drawJaggedBolt(x1, y1, x2, y2, color, width = 3) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    const segs = 6;
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      const jx = x1 + (x2 - x1) * t + (Math.random() - 0.5) * 26;
+      const jy = y1 + (y2 - y1) * t + (Math.random() - 0.5) * 26;
+      ctx.lineTo(jx, jy);
+    }
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1, width * 0.45);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSuperEffects() {
+    const ch = getActiveChar();
+
+    // Activation screen flash
+    if (superFlashTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = (superFlashTimer / 0.38) * 0.36;
+      ctx.fillStyle = superFlashColor;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Knuckles Fireball Punch flying at Dr. Eggman
+    if (knucklesFireball) {
+      ctx.save();
+      const fx = knucklesFireball.x;
+      const fy = knucklesFireball.y;
+      const g = ctx.createRadialGradient(fx, fy, 4, fx, fy, 30);
+      g.addColorStop(0, "#fef9c3");
+      g.addColorStop(0.45, "#f97316");
+      g.addColorStop(1, "rgba(220, 38, 38, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 30, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Active lightning / drone / emerald zap bolts
+    for (const b of superBolts) {
+      drawJaggedBolt(b.x1, b.y1, b.x2, b.y2, b.color, 4);
+    }
+
+    if (sonic.superTimer <= 0) return;
+
+    const cx = sonic.x;
+    const cy = sonic.y - 28;
+
+    if (ch.id === "sonic") {
+      // Movie Blue Lightning Overdrive: crackling blue lightning around Sonic!
+      for (let i = 0; i < 4; i++) {
+        const a1 = worldTime * 14 + i * 1.6;
+        const a2 = a1 + 1.1;
+        drawJaggedBolt(
+          cx + Math.cos(a1) * 28,
+          cy + Math.sin(a1) * 28,
+          cx + Math.cos(a2) * 34,
+          cy + Math.sin(a2) * 34,
+          "#38bdf8",
+          2.6
+        );
+      }
+    } else if (ch.id === "tails") {
+      // Movie Tails: 2 orbiting yellow Gadget Drones!
+      for (let d = 0; d < 2; d++) {
+        const ang = worldTime * 5.5 + d * Math.PI;
+        const dxPos = cx + Math.cos(ang) * 46;
+        const dyPos = cy - 16 + Math.sin(ang) * 20;
+        ctx.save();
+        ctx.translate(dxPos, dyPos);
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Glowing blue scanner eye
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(4, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+        // Top mini rotor
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-10, -12);
+        ctx.lineTo(10, -12);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (ch.id === "knuckles") {
+      // Movie Knuckles: Flames of Disaster blazing fire aura!
+      ctx.save();
+      const fr = 38 + Math.sin(worldTime * 24) * 5;
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, fr);
+      g.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+      g.addColorStop(0.55, "rgba(249, 115, 22, 0.4)");
+      g.addColorStop(1, "rgba(220, 38, 38, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, fr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (ch.id === "shadow") {
+      // Movie Shadow: Chaos Control crimson/gold time-freeze vignette & chaos ring!
+      ctx.save();
+      ctx.fillStyle = "rgba(127, 29, 29, 0.16)";
+      ctx.fillRect(0, 0, W, H);
+      const cr = 40 + Math.sin(worldTime * 18) * 5;
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.stroke();
+      drawJaggedBolt(cx - 26, cy - 18, cx + 26, cy + 18, "#f87171", 2.5);
+      ctx.restore();
+    } else if (ch.id === "amy") {
+      // Amy Rose: Giant spinning Piko-Piko Hammer shockwave!
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(worldTime * 16);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-3, -44, 6, 44);
+      ctx.fillStyle = "#ec4899";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-18, -56, 36, 18);
+      ctx.strokeRect(-18, -56, 36, 18);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-19, -54, 6, 14);
+      ctx.fillRect(13, -54, 6, 14);
+      ctx.restore();
+    } else if (ch.id === "silver") {
+      // Silver: Glowing cyan Psychokinesis rings!
+      ctx.save();
+      for (let r = 0; r < 2; r++) {
+        const rad = 34 + r * 14 + Math.sin(worldTime * 14 + r) * 4;
+        ctx.strokeStyle = r === 0 ? "rgba(34, 211, 238, 0.9)" : "rgba(165, 243, 252, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (ch.id === "blaze") {
+      // Blaze: Swirling purple-orange fire tornado!
+      ctx.save();
+      const fr = 42 + Math.sin(worldTime * 22) * 5;
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, fr);
+      g.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+      g.addColorStop(0.45, "rgba(249, 115, 22, 0.45)");
+      g.addColorStop(0.8, "rgba(168, 85, 247, 0.35)");
+      g.addColorStop(1, "rgba(168, 85, 247, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, fr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (ch.id === "metalsonic") {
+      // Metal Sonic: V. Maximum Overdrive glowing cyan-red plasma shield!
+      ctx.save();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 38 + Math.sin(worldTime * 28) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      drawJaggedBolt(cx - 32, cy, cx + 36, cy, "#38bdf8", 3);
+      ctx.restore();
+    } else if (ch.id === "hypershadow") {
+      // Hyper Shadow: Time-freeze vignette + orbiting glowing crimson Chaos Spears!
+      ctx.save();
+      ctx.fillStyle = "rgba(153, 27, 27, 0.16)";
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 6; i++) {
+        const ang = worldTime * 6 + (i / 6) * Math.PI * 2;
+        const sx2 = cx + Math.cos(ang) * 46;
+        const sy2 = cy + Math.sin(ang) * 30;
+        ctx.save();
+        ctx.translate(sx2, sy2);
+        ctx.rotate(ang);
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-8, -4);
+        ctx.lineTo(-8, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    } else if (ch.id === "supersonic") {
+      // Movie Super Sonic: 7 orbiting Chaos Emeralds!
+      const emeraldColors = ["#ef4444", "#3b82f6", "#facc15", "#22c55e", "#06b6d4", "#a855f7", "#ffffff"];
+      for (let i = 0; i < 7; i++) {
+        const ang = worldTime * 4.5 + (i / 7) * Math.PI * 2;
+        const ex = cx + Math.cos(ang) * 48;
+        const ey = cy + Math.sin(ang) * 32;
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.fillStyle = emeraldColors[i];
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.lineTo(7, -2);
+        ctx.lineTo(0, 8);
+        ctx.lineTo(-7, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawStartLine() {
+    if (!startLine || mode === "menu") return;
+    const sx = startLine.x;
+    const gy = GROUND_Y;
+
+    ctx.save();
+    // Painted black-and-white checkered Starting Line across the track!
+    const sq = 12;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 2; col++) {
+        ctx.fillStyle = (row + col) % 2 === 0 ? "#ffffff" : "#0f172a";
+        ctx.fillRect(sx - sq + col * sq, gy + row * sq, sq, sq);
+      }
+    }
+
+    // Back pillar & front red-gold archway pillar
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(sx - 6, gy - 155, 12, 155);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(sx - 8, gy - 162, 16, 10);
+    ctx.fillRect(sx - 9, gy - 12, 18, 12);
+
+    // Overhead "START" checkered banner sign
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 3;
+    ctx.fillRect(sx - 54, gy - 188, 108, 34);
+    ctx.strokeRect(sx - 54, gy - 188, 108, 34);
+
+    // Mini checkered edges on sign
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#ffffff" : "#334155";
+      ctx.fillRect(sx - 50, gy - 184 + i * 9, 8, 9);
+      ctx.fillRect(sx + 42, gy - 184 + i * 9, 8, 9);
+    }
+
+    ctx.font = "900 18px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fde047";
+    ctx.fillText("START", sx, gy - 170);
+
+    // 3 Race Traffic Lights mounted under the START sign!
+    const num = countdownTimer > 0 ? Math.ceil(countdownTimer / 0.55) : 0;
+    const lights = [
+      { ox: -22, on: num === 3, col: "#ef4444" },
+      { ox: 0, on: num === 2 || num === 1, col: "#facc15" },
+      { ox: 22, on: num === 0, col: "#22c55e" },
+    ];
+    for (const l of lights) {
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(sx + l.ox, gy - 140, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = l.on ? l.col : "#334155";
+      ctx.beginPath();
+      ctx.arc(sx + l.ox, gy - 140, 6, 0, Math.PI * 2);
+      ctx.fill();
+      if (l.on) {
+        ctx.fillStyle = l.col;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(sx + l.ox, gy - 140, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // Crisp ribbon tape across the Starting Line before crossing!
+    if (!startLine.crossed) {
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(sx - 3, gy - 42, 6, 42);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx - 3, gy - 32, 6, 10);
+      ctx.fillRect(sx - 3, gy - 14, 6, 10);
+    }
+
+    ctx.restore();
+
+    // Big centered arcade countdown number (3, 2, 1!)
+    if (countdownTimer > 0) {
+      const n = Math.max(1, Math.min(3, Math.ceil(countdownTimer / 0.55)));
+      const label = String(n);
+      const col = n === 3 ? "#ef4444" : (n === 2 ? "#facc15" : "#4ade80");
+      ctx.save();
+      ctx.font = "900 84px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 10;
+      ctx.strokeText(label, W * 0.5, H * 0.44);
+      ctx.fillStyle = col;
+      ctx.fillText(label, W * 0.5, H * 0.44);
+      ctx.font = "900 18px 'Segoe UI', sans-serif";
+      ctx.lineWidth = 4;
+      ctx.strokeText("GET READY AT THE STARTING LINE!", W * 0.5, H * 0.57);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillText("GET READY AT THE STARTING LINE!", W * 0.5, H * 0.57);
+      ctx.restore();
+    }
+  }
+
+  function drawGoalPostAndBlastOff() {
+    // Classic Sonic Goal Signpost!
+    if (goalPost) {
+      const gx = goalPost.x;
+      const gy = GROUND_Y;
+      ctx.save();
+      // Metal pole
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(gx - 4, gy - 90, 8, 90);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(gx - 14, gy - 8, 28, 8);
+
+      // Spinning signboard
+      const spinScale = goalPost.spinTimer > 0 ? Math.max(0.15, Math.abs(Math.cos(goalPost.spinTimer * 22))) : 1;
+      ctx.translate(gx, gy - 96);
+      ctx.scale(spinScale, 1);
+      ctx.fillStyle = goalPost.passed ? "#2563eb" : "#dc2626";
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 4;
+      ctx.fillRect(-26, -24, 52, 48);
+      ctx.strokeRect(-26, -24, 52, 48);
+
+      ctx.font = "bold 24px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fef08a";
+      ctx.fillText(goalPost.passed ? getActiveChar().icon : "🏁", 0, 2);
+      ctx.restore();
+    }
+
+    // Blasting-off defeated Dr. Eggman spinning into the sky!
+    if (eggmanBlastOff.active) {
+      ctx.save();
+      ctx.translate(eggmanBlastOff.x, eggmanBlastOff.y);
+      ctx.rotate(eggmanBlastOff.rot);
+      ctx.fillStyle = "#94a3b8";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 30, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-24, -4, 48, 8);
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.arc(0, -14, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawParticlesAndPopups() {
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const pop of popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.font = "900 20px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 4;
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeTimer > 0) {
+      const ox = (Math.random() - 0.5) * shakeIntensity * 2;
+      const oy = (Math.random() - 0.5) * shakeIntensity * 2;
+      ctx.translate(ox, oy);
+    }
+
+    drawBackground();
+    drawGround();
+    drawPlatforms();
+    drawBoostPads();
+    drawSprings();
+    drawSpikes();
+
+    for (const c of coinItems) {
+      if (!c.collected) drawCoin(c.x, c.y, 1, c.gem);
+    }
+    for (const sc of scatteredCoins) {
+      const blink = sc.life < 1.1 ? (Math.floor(sc.life * 14) % 2 === 0 ? 0.35 : 1) : 1;
+      drawCoin(sc.x, sc.y, blink);
+    }
+
+    drawPowerups();
+    drawEnemies();
+    drawStartLine();
+    if (!eggmanBlastOff.active) drawEggman();
+    drawGoalPostAndBlastOff();
+    drawBossAttacks();
+    drawSonic();
+    drawSuperEffects();
+    drawParticlesAndPopups();
+
+    ctx.restore();
+  }
+
+  // ==================== COIN SHOP ====================
+
+  function openShop() {
+    if (!shopOverlay.classList.contains("hidden")) return;
+    AudioEngine.init();
+    shopReturnMode = mode;
+    if (mode === "playing") {
+      mode = "paused";
+      pauseBtn.textContent = "▶ Resume";
+    }
+    startOverlay.classList.add("hidden");
+    pauseOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
+    shopOverlay.classList.remove("hidden");
+    renderShop();
+  }
+
+  function closeShop() {
+    shopOverlay.classList.add("hidden");
+    if (shopReturnMode === "menu") {
+      mode = "menu";
+      startOverlay.classList.remove("hidden");
+    } else if (shopReturnMode === "gameover") {
+      mode = "gameover";
+      gameOverOverlay.classList.remove("hidden");
+    } else if (shopReturnMode === "victory") {
+      mode = "victory";
+      victoryOverlay.classList.remove("hidden");
+    } else if (shopReturnMode === "playing" || shopReturnMode === "paused") {
+      mode = "paused";
+      pauseOverlay.classList.remove("hidden");
+    }
+    updateHud();
+  }
+
+  function renderShop() {
+    shopBankCountEl.textContent = shopData.bankCoins.toLocaleString();
+    bankTopCountEl.textContent = shopData.bankCoins.toLocaleString();
+    tabCharsBtn.classList.toggle("active", activeShopTab === "chars");
+    tabUpgradesBtn.classList.toggle("active", activeShopTab === "upgrades");
+    tabTrailsBtn.classList.toggle("active", activeShopTab === "trails");
+
+    shopGridEl.innerHTML = "";
+
+    if (activeShopTab === "chars") {
+      for (const ch of CHARACTERS) {
+        const unlocked = shopData.unlockedChars.includes(ch.id);
+        const equipped = shopData.selectedChar === ch.id;
+        const canAfford = shopData.bankCoins >= ch.cost;
+
+        const card = document.createElement("div");
+        card.className = "shop-item" + (equipped ? " equipped" : "");
+
+        const btnClass = equipped ? "equipped" : (unlocked ? "equip" : "buy");
+        const btnText = equipped ? "✓ EQUIPPED" : (unlocked ? "EQUIP" : `BUY · ${ch.cost} COINS`);
+
+        card.innerHTML = `
+          <div>
+            <div class="shop-item-top">
+              <div class="char-swatch" style="background:${ch.swatch}">${ch.icon}</div>
+              <div>
+                <div class="shop-item-name">${ch.name}</div>
+                <div class="shop-item-level">${unlocked ? (equipped ? "Active Runner" : "Unlocked") : "Locked"}</div>
+              </div>
+            </div>
+            <p class="shop-item-desc" style="margin-top:8px;">${ch.desc}</p>
+          </div>
+          <button class="shop-buy-btn ${btnClass}" ${!unlocked && !canAfford ? "disabled" : ""}>${btnText}</button>
+        `;
+
+        const btn = card.querySelector("button");
+        btn.addEventListener("click", () => {
+          if (equipped) return;
+          if (unlocked) {
+            shopData.selectedChar = ch.id;
+            saveShopData();
+            AudioEngine.coin();
+            if (mode === "paused" && (ch.id === "supersonic" || ch.id === "hypershadow")) sonic.shield = true;
+            updateHud();
+            renderShop();
+          } else if (shopData.bankCoins >= ch.cost) {
+            shopData.bankCoins -= ch.cost;
+            shopData.unlockedChars.push(ch.id);
+            shopData.selectedChar = ch.id;
+            saveShopData();
+            AudioEngine.powerup();
+            if (mode === "paused" && (ch.id === "supersonic" || ch.id === "hypershadow")) sonic.shield = true;
+            updateHud();
+            renderShop();
+          }
+        });
+
+        shopGridEl.appendChild(card);
+      }
+    } else if (activeShopTab === "upgrades") {
+      for (const up of UPGRADES) {
+        const lvl = shopData.upgrades[up.id] || 0;
+        const maxLvl = up.costs.length;
+        const isMax = lvl >= maxLvl;
+        const cost = isMax ? 0 : up.costs[lvl];
+        const canAfford = !isMax && shopData.bankCoins >= cost;
+
+        const card = document.createElement("div");
+        card.className = "shop-item" + (isMax ? " equipped" : "");
+
+        const btnClass = isMax ? "maxed" : "buy";
+        const btnText = isMax ? "★ MAX LEVEL" : `UPGRADE · ${cost} COINS`;
+
+        card.innerHTML = `
+          <div>
+            <div class="shop-item-top">
+              <div class="char-swatch" style="background:${up.swatch}">${up.icon}</div>
+              <div>
+                <div class="shop-item-name">${up.name}</div>
+                <div class="shop-item-level">Level ${lvl} / ${maxLvl}</div>
+              </div>
+            </div>
+            <p class="shop-item-desc" style="margin-top:8px;">${up.desc}</p>
+          </div>
+          <button class="shop-buy-btn ${btnClass}" ${!isMax && !canAfford ? "disabled" : ""}>${btnText}</button>
+        `;
+
+        const btn = card.querySelector("button");
+        btn.addEventListener("click", () => {
+          if (isMax || shopData.bankCoins < cost) return;
+          shopData.bankCoins -= cost;
+          shopData.upgrades[up.id] = lvl + 1;
+          if (up.id === "shieldStart") sonic.shield = true;
+          if (up.id === "revive") sonic.revivesLeft = 1;
+          saveShopData();
+          AudioEngine.powerup();
+          updateHud();
+          renderShop();
+        });
+
+        shopGridEl.appendChild(card);
+      }
+    } else {
+      for (const tr of TRAILS) {
+        const unlocked = shopData.unlockedTrails.includes(tr.id);
+        const equipped = shopData.selectedTrail === tr.id;
+        const canAfford = shopData.bankCoins >= tr.cost;
+
+        const card = document.createElement("div");
+        card.className = "shop-item" + (equipped ? " equipped" : "");
+
+        const btnClass = equipped ? "equipped" : (unlocked ? "equip" : "buy");
+        const btnText = equipped ? "✓ EQUIPPED" : (unlocked ? "EQUIP" : `BUY · ${tr.cost} COINS`);
+
+        card.innerHTML = `
+          <div>
+            <div class="shop-item-top">
+              <div class="char-swatch" style="background:${tr.swatch}">${tr.icon}</div>
+              <div>
+                <div class="shop-item-name">${tr.name}</div>
+                <div class="shop-item-level">${unlocked ? (equipped ? "Active Style" : "Owned") : "Locked"}</div>
+              </div>
+            </div>
+            <p class="shop-item-desc" style="margin-top:8px;">${tr.desc}</p>
+          </div>
+          <button class="shop-buy-btn ${btnClass}" ${!unlocked && !canAfford ? "disabled" : ""}>${btnText}</button>
+        `;
+
+        const btn = card.querySelector("button");
+        btn.addEventListener("click", () => {
+          if (equipped) return;
+          if (unlocked) {
+            shopData.selectedTrail = tr.id;
+            saveShopData();
+            AudioEngine.coin();
+            renderShop();
+          } else if (shopData.bankCoins >= tr.cost) {
+            shopData.bankCoins -= tr.cost;
+            shopData.unlockedTrails.push(tr.id);
+            shopData.selectedTrail = tr.id;
+            saveShopData();
+            AudioEngine.powerup();
+            updateHud();
+            renderShop();
+          }
+        });
+
+        shopGridEl.appendChild(card);
+      }
+    }
+  }
+
+  // ==================== CONTROLS & LOOP ====================
+
+  function openStoryPrologue() {
+    const ch = getActiveChar();
+    storyHeroArtEl.textContent = `${ch.icon}🏁🔥`;
+    storyHeroTitleEl.textContent = `3. ${ch.name} Steps Up!`;
+    storyHeroLineEl.textContent = `${ch.name} lines up at the Starting Line: "Not on my watch, Egghead! Let's take back Green Hill's coins!"`;
+    startOverlay.classList.add("hidden");
+    storyOverlay.classList.remove("hidden");
+  }
+
+  function closeStoryPrologue() {
+    storyOverlay.classList.add("hidden");
+    startOverlay.classList.remove("hidden");
+  }
+
+  function startNewGame() {
+    AudioEngine.init();
+    hasSeenStory = true;
+    resetGame();
+    mode = "playing";
+    countdownTimer = 1.68;
+    lastCountdownNum = 0;
+    startOverlay.classList.add("hidden");
+    storyOverlay.classList.add("hidden");
+    pauseOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
+    shopOverlay.classList.add("hidden");
+    pauseBtn.textContent = "⏸ Pause";
+    const ch = getActiveChar();
+    eggmanSay("READY TO LOSE?!", 1.8);
+    showStoryBanner(
+      "CHAPTER 1 · GREEN HILL STARTING LINE",
+      `${ch.icon} ${ch.name}:`,
+      "Dr. Eggman stole the Chaos Coins! Blast off the Starting Line and stop him!",
+      4.5
+    );
+    updateHud();
+  }
+
+  function togglePause() {
+    if (!shopOverlay.classList.contains("hidden")) {
+      closeShop();
+      return;
+    }
+    if (mode === "playing") {
+      mode = "paused";
+      pauseOverlay.classList.remove("hidden");
+      pauseBtn.textContent = "▶ Resume";
+    } else if (mode === "paused") {
+      mode = "playing";
+      pauseOverlay.classList.add("hidden");
+      pauseBtn.textContent = "⏸ Pause";
+    }
+  }
+
+  function toggleMute() {
+    AudioEngine.muted = !AudioEngine.muted;
+    muteBtn.textContent = AudioEngine.muted ? "🔇 Muted" : "🔊 Sound";
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) {
+      e.preventDefault();
+    }
+
+    if (e.code === "KeyB") {
+      if (shopOverlay.classList.contains("hidden")) openShop();
+      else closeShop();
+      return;
+    }
+
+    if (!shopOverlay.classList.contains("hidden")) {
+      if (e.code === "Escape") closeShop();
+      else if (e.code === "ArrowDown") shopGridEl.scrollBy({ top: 90, behavior: "smooth" });
+      else if (e.code === "ArrowUp") shopGridEl.scrollBy({ top: -90, behavior: "smooth" });
+      return;
+    }
+
+    if (!storyOverlay.classList.contains("hidden")) {
+      if (e.code === "Space" || e.code === "Enter") startNewGame();
+      else if (e.code === "Escape") closeStoryPrologue();
+      return;
+    }
+
+    if (e.code === "KeyM") {
+      toggleMute();
+      return;
+    }
+
+    if (e.code === "KeyP" || e.code === "Escape") {
+      if (mode === "playing" || mode === "paused") togglePause();
+      return;
+    }
+
+    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+      if (mode === "menu" || mode === "gameover") {
+        startNewGame();
+      } else if (mode === "playing" && !e.repeat) {
+        doJump();
+      }
+      return;
+    }
+
+    if (e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      if (mode === "playing" && !e.repeat) {
+        activateSuperPower();
+      }
+      return;
+    }
+
+    if (e.code === "ArrowDown" || e.code === "KeyS") {
+      keys.down = true;
+      doRoll(true);
+      return;
+    }
+
+    if (e.code === "KeyR" && (mode === "gameover" || mode === "paused")) {
+      startNewGame();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      if (mode === "playing" && !e.repeat) {
+        activateSuperPower();
+      }
+      return;
+    }
+
+    if (e.code === "ArrowDown" || e.code === "KeyS") {
+      keys.down = false;
+    }
+  });
+
+  // Click / touch directly on canvas to jump
+  canvas.addEventListener("pointerdown", () => {
+    if (mode === "playing") {
+      doJump();
+    }
+  });
+
+  startBtn.addEventListener("click", () => {
+    if (!hasSeenStory) openStoryPrologue();
+    else startNewGame();
+  });
+  storyIntroBtn.addEventListener("click", openStoryPrologue);
+  storyGoBtn.addEventListener("click", startNewGame);
+  storyCloseBtn.addEventListener("click", closeStoryPrologue);
+  playAgainBtn.addEventListener("click", startNewGame);
+  pauseBtn.addEventListener("click", togglePause);
+  resumeBtn.addEventListener("click", togglePause);
+  restartFromPauseBtn.addEventListener("click", startNewGame);
+  muteBtn.addEventListener("click", toggleMute);
+
+  shopBtn.addEventListener("click", openShop);
+  startShopBtn.addEventListener("click", openShop);
+  pauseShopBtn.addEventListener("click", openShop);
+  gameOverShopBtn.addEventListener("click", openShop);
+  victoryShopBtn.addEventListener("click", openShop);
+  continueEndlessBtn.addEventListener("click", continueEndlessMode);
+  victoryPlayAgainBtn.addEventListener("click", startNewGame);
+  closeShopBtn.addEventListener("click", closeShop);
+  tabCharsBtn.addEventListener("click", () => {
+    activeShopTab = "chars";
+    renderShop();
+  });
+  tabUpgradesBtn.addEventListener("click", () => {
+    activeShopTab = "upgrades";
+    renderShop();
+  });
+  tabTrailsBtn.addEventListener("click", () => {
+    activeShopTab = "trails";
+    renderShop();
+  });
+
+  touchJumpBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (mode === "menu" || mode === "gameover") startNewGame();
+    else doJump();
+  });
+
+  touchRollBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    keys.down = true;
+    doRoll(true);
+  });
+  touchRollBtn.addEventListener("pointerup", () => {
+    keys.down = false;
+  });
+  touchRollBtn.addEventListener("pointerleave", () => {
+    keys.down = false;
+  });
+
+  touchPowerBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    activateSuperPower();
+  });
+
+  // Main animation loop
+  let lastTs = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  resetGame();
+  requestAnimationFrame(frame);
+})();
