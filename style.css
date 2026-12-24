@@ -969,9 +969,9 @@ kbd {
   border: 1.5px solid #60a5fa;
 }
 
-.wolf-btn {
-  background: linear-gradient(135deg, #312e81, #4c1d95);
-  border: 1.5px solid #a78bfa;
+.bike-btn {
+  background: linear-gradient(135deg, #b91c1c, #ea580c);
+  border: 1.5px solid #fdba74;
 }
 
 .plane-btn {
@@ -980,7 +980,7 @@ kbd {
 }
 
 .form-btn.active,
-.wolf-btn.active,
+.bike-btn.active,
 .plane-btn.active {
   border: 2.5px solid #facc15;
   box-shadow: 0 0 16px rgba(250, 204, 21, 0.75);
