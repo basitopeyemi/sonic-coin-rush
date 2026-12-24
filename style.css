@@ -1132,6 +1132,104 @@ button,
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Cleaner, Neater UI Polish (Desktop + Mobile) */
+body {
+  background: radial-gradient(circle at 50% 0%, #103275 0%, #06132f 58%, #030917 100%);
+}
+
+.top-bar {
+  background: rgba(9, 20, 48, 0.82);
+  border: 1.5px solid rgba(125, 211, 252, 0.24);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(30, 58, 138, 0.72);
+  border: 1.5px solid rgba(147, 197, 253, 0.3);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.86rem;
+}
+
+.stage-wrap {
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+}
+
+.stat-pill {
+  background: rgba(6, 17, 42, 0.68);
+  border: 1.5px solid rgba(147, 197, 253, 0.26);
+  backdrop-filter: blur(6px);
+  border-radius: 11px;
+  padding: 5px 10px;
+}
+
+.zone-pill,
+.hero-hp-meter,
+.super-meter,
+.powerup-bar,
+.goal-meter {
+  background: rgba(6, 17, 42, 0.7);
+  backdrop-filter: blur(6px);
+  border-width: 1.5px;
+}
+
+.card {
+  background: linear-gradient(165deg, rgba(14, 32, 74, 0.96), rgba(7, 16, 40, 0.98));
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  border-radius: 20px;
+  padding: 18px 22px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+}
+
+.touch-tip {
+  display: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #bae6fd;
+  background: rgba(15, 38, 90, 0.65);
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  line-height: 1.35;
+}
+
+.bottom-bar {
+  width: 100%;
+  justify-content: center;
+}
+
+.touch-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mode-controls,
+.primary-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-btn {
+  border-radius: 12px;
+  padding: 10px 15px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
 .install-btn {
   background: linear-gradient(135deg, #10b981, #059669);
   border-color: #6ee7b7;
@@ -1142,140 +1240,300 @@ button,
   background: linear-gradient(135deg, #34d399, #10b981);
 }
 
-@media (max-width: 720px) {
+/* Portrait Mobile First Experience (Native App Feel!) */
+@media (max-width: 760px) {
+  html,
   body {
-    padding: max(6px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom));
-    align-items: flex-start;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    align-items: stretch;
+    justify-content: center;
   }
 
   .game-shell {
+    height: 100%;
+    max-width: 520px;
     gap: 6px;
   }
 
   .top-bar {
-    padding: 6px 8px;
+    flex-shrink: 0;
+    padding: 6px 10px;
     gap: 6px;
-    flex-wrap: wrap;
-    border-radius: 12px;
+    flex-wrap: nowrap;
+    border-radius: 14px;
+  }
+
+  .brand {
+    gap: 6px;
+    min-width: 0;
   }
 
   .brand-badge {
     width: 26px;
     height: 26px;
     font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .brand h1 {
+    font-size: 0.92rem;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+  }
+
+  .brand h1 span {
+    display: none;
   }
 
   .top-controls {
     gap: 5px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .btn-label {
+    display: none;
   }
 
   .icon-btn {
     padding: 6px 9px;
-    font-size: 0.78rem;
+    font-size: 0.92rem;
+    border-radius: 10px;
+    min-width: 34px;
+    min-height: 34px;
   }
 
   .bank-badge {
     padding: 4px 8px;
     font-size: 0.8rem;
+    gap: 5px;
+    border-radius: 999px;
   }
 
+  .mini-coin {
+    width: 13px;
+    height: 13px;
+  }
+
+  /* Tall Portrait Game Viewport */
+  .stage-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    aspect-ratio: auto;
+    border-radius: 16px;
+    border-width: 2px;
+  }
+
+  /* Ultra-clean, non-intrusive Mobile HUD */
   .hud {
-    top: 6px;
-    left: 6px;
-    right: 6px;
-    gap: 4px;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
   }
 
-  .hud-left,
+  .hud-left {
+    gap: 5px;
+  }
+
   .hud-right {
     gap: 4px;
   }
 
+  .best-pill,
+  .ko-pill {
+    display: none;
+  }
+
   .stat-pill {
-    padding: 3px 6px;
-    gap: 4px;
-    border-radius: 8px;
+    padding: 4px 8px;
+    gap: 5px;
+    border-radius: 10px;
   }
 
   .stat-pill .label {
-    font-size: 0.5rem;
+    font-size: 0.52rem;
   }
 
   .stat-pill .value {
-    font-size: 0.82rem;
+    font-size: 0.92rem;
   }
 
   .coin-icon {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
   }
 
-  .zone-pill,
+  .zone-pill {
+    padding: 3px 8px;
+    font-size: 0.62rem;
+    letter-spacing: 0.5px;
+  }
+
   .hero-hp-meter,
   .super-meter,
   .powerup-bar,
   .goal-meter {
-    padding: 3px 6px;
-    font-size: 0.6rem;
-    gap: 4px;
+    padding: 3px 7px;
+    font-size: 0.62rem;
+    gap: 5px;
+    border-radius: 8px;
   }
 
   .bar-track,
   .super-track,
   .goal-track {
-    width: 48px;
+    width: 52px;
     height: 6px;
   }
 
-  .bottom-bar {
-    width: 100%;
-  }
-
-  .touch-controls {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-
-  .action-btn {
-    padding: 13px 10px;
-    font-size: 0.9rem;
+  .story-banner {
+    top: 84px;
+    max-width: 92%;
+    padding: 6px 12px;
     border-radius: 12px;
-    width: 100%;
   }
 
-  .power-btn {
-    grid-column: span 2;
+  .story-badge {
+    font-size: 0.6rem;
+  }
+
+  .story-line {
+    font-size: 0.76rem;
+  }
+
+  .danger-banner {
+    bottom: 10px;
+    font-size: 0.68rem;
+    padding: 5px 11px;
+    white-space: nowrap;
+  }
+
+  /* Clean Start / Overlay Cards on Portrait Phone */
+  .overlay {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 16px 14px;
+    border-radius: 18px;
+  }
+
+  .logo-ring {
+    padding: 6px 20px;
+    margin-bottom: 10px;
+  }
+
+  .logo-title {
+    font-size: 1.75rem;
+  }
+
+  .logo-sub {
+    font-size: 0.85rem;
+    letter-spacing: 3px;
+  }
+
+  .tagline {
+    font-size: 0.84rem;
+    margin-bottom: 10px;
   }
 
   .controls-grid {
     display: none;
   }
 
+  .touch-tip {
+    display: block;
+  }
+
+  .tips-box {
+    font-size: 0.78rem;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+  }
+
+  .primary-btn,
+  .secondary-btn,
+  .shop-btn {
+    padding: 10px 18px;
+    font-size: 0.9rem;
+  }
+
   .shop-card {
     height: 96%;
     max-height: 96%;
-    padding: 10px 12px;
+    padding: 12px;
+  }
+
+  .shop-title {
+    font-size: 1.15rem;
+  }
+
+  .shop-subtitle {
+    display: none;
   }
 
   .shop-tabs {
-    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
   }
 
   .shop-tab {
-    font-size: 0.76rem;
-    padding: 7px 8px;
+    font-size: 0.72rem;
+    padding: 7px 6px;
+    border-radius: 10px;
   }
 
   .shop-grid {
     grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  /* Ergonomic Portrait Mobile Thumb Dock */
+  .bottom-bar {
+    flex-shrink: 0;
+  }
+
+  .touch-controls {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mode-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .mode-controls .action-btn {
+    padding: 9px 6px;
+    font-size: 0.76rem;
+    border-radius: 11px;
+  }
+
+  .primary-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 8px;
+  }
+
+  .primary-controls .action-btn {
+    padding: 16px 10px;
+    font-size: 0.95rem;
+    border-radius: 14px;
   }
 }
 
-@media (max-height: 520px) and (orientation: landscape) {
+@media (max-height: 500px) and (orientation: landscape) {
   body {
     padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
     align-items: center;
@@ -1291,14 +1549,14 @@ button,
   }
 
   .stage-wrap {
-    max-height: 70vh;
+    max-height: 68vh;
     width: auto;
     margin: 0 auto;
+    aspect-ratio: 16 / 9;
   }
 
   .touch-controls {
-    width: 100%;
-    display: flex;
+    flex-direction: row;
     justify-content: center;
     gap: 6px;
   }
