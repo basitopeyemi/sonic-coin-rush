@@ -40,6 +40,10 @@
   const goalBarEl = document.getElementById("goalBar");
   const goalLabelEl = document.getElementById("goalLabel");
   const goalFillEl = document.getElementById("goalFill");
+  const koScoreEl = document.getElementById("koScore");
+  const heroHpBarEl = document.getElementById("heroHpBar");
+  const heroHpLabelEl = document.getElementById("heroHpLabel");
+  const heroHpFillEl = document.getElementById("heroHpFill");
 
   const victoryStoryEl = document.getElementById("victoryStory");
   const victoryScoreEl = document.getElementById("victoryScore");
@@ -695,8 +699,10 @@
   // Story / Starting Line / Ending progression
   const BOSS_TRIGGER_DIST = 13500;
   let bossMaxHp = 10;
-  let storyPhase = "running"; // running | boss | cutscene | victory | endless
+  let storyPhase = "running"; // running | boss | cutscene | endless
   let bossHp = 10;
+  let heroKos = 0;
+  let eggmanKos = 0;
   let cutsceneTimer = 0;
   let fireworkTimer = 0;
   let goalPost = null;
@@ -759,6 +765,10 @@
     invulnTimer: 0,
     shield: false,
     revivesLeft: 0,
+    hp: 5,
+    maxHp: 5,
+    koTimer: 0,
+    koAnim: { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 },
     magnetTimer: 0,
     superCharge: 100,
     superTimer: 0,
@@ -844,6 +854,8 @@
     storyPhase = "running";
     bossMaxHp = 10;
     bossHp = bossMaxHp;
+    heroKos = 0;
+    eggmanKos = 0;
     cutsceneTimer = 0;
     fireworkTimer = 0;
     goalPost = null;
@@ -867,6 +879,10 @@
     const activeCh = getActiveChar();
     sonic.shield = shopData.upgrades.shieldStart > 0 || activeCh.id === "supersonic" || activeCh.id === "hypershadow";
     sonic.revivesLeft = shopData.upgrades.revive > 0 ? 1 : 0;
+    sonic.maxHp = 5;
+    sonic.hp = sonic.maxHp;
+    sonic.koTimer = 0;
+    sonic.koAnim = { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 };
     sonic.magnetTimer = 0;
     sonic.superCharge = 100;
     sonic.superTimer = 0;
@@ -947,7 +963,7 @@
   }
 
   function doJump() {
-    if (mode !== "playing" || countdownTimer > 0) return;
+    if (mode !== "playing" || countdownTimer > 0 || sonic.koTimer > 0) return;
     const ch = getActiveChar();
     const jumpBoost = (shopData.upgrades.jumpBoots || 0) * 38;
     const freeFly = sonic.superTimer > 0 && (ch.id === "tails" || ch.id === "supersonic" || ch.id === "silver" || ch.id === "hypershadow");
@@ -976,7 +992,7 @@
   }
 
   function doHomingAttack() {
-    if (mode !== "playing" || countdownTimer > 0 || storyPhase === "cutscene") return;
+    if (mode !== "playing" || countdownTimer > 0 || storyPhase === "cutscene" || sonic.koTimer > 0) return;
     if (sonic.attackCooldown > 0 || sonic.homingState || eggmanBlastOff.active) return;
 
     const ch = getActiveChar();
@@ -995,7 +1011,7 @@
   }
 
   function activateSuperPower() {
-    if (mode !== "playing") return;
+    if (mode !== "playing" || sonic.koTimer > 0) return;
     if (sonic.superTimer > 0 || sonic.superCharge < 100) return;
 
     const ch = getActiveChar();
@@ -1322,8 +1338,9 @@
 
   function startVictoryCutscene() {
     storyPhase = "cutscene";
-    cutsceneTimer = 3.5;
+    cutsceneTimer = 3.0;
     fireworkTimer = 0.1;
+    heroKos += 1;
     enemies = [];
     spikes = [];
     eggBombs = [];
@@ -1332,7 +1349,21 @@
     eggman.laserState = "idle";
     eggman.strikeState = "idle";
     eggman.plasmaQueue = 0;
-    sonic.invulnTimer = 5;
+    sonic.invulnTimer = 4.2;
+
+    // Award instant Victory KO Bonus straight into Coin Bank (nonstop!)
+    const victoryBonus = 150;
+    shopData.bankCoins += victoryBonus;
+    shopData.victories = (shopData.victories || 0) + 1;
+    runBankCoinsEarned += victoryBonus;
+    score += 1000;
+    if (Math.floor(score) > bestScore) {
+      bestScore = Math.floor(score);
+      try {
+        localStorage.setItem("sonic_coin_rush_best", String(bestScore));
+      } catch (e) {}
+    }
+    saveShopData();
 
     eggmanBlastOff = {
       active: true,
@@ -1353,7 +1384,90 @@
     triggerShake(14, 0.5);
     spawnParticles(eggman.x, eggman.y, "#f97316", 40, 1.8);
     spawnParticles(eggman.x, eggman.y, "#fde047", 30, 1.5);
-    addPopup(W * 0.5, 130, "🏆 DR. EGGMAN DEFEATED!!", "#fde047");
+    addPopup(W * 0.5, 118, `💥 DR. EGGMAN KO'd!! (HERO KOs: ${heroKos})`, "#fde047");
+    addPopup(W * 0.5, 154, `+${victoryBonus} BONUS COINS!`, "#4ade80");
+    updateHud();
+  }
+
+  function respawnNextEggman() {
+    // Nonstop battle: Eggman swoops back in a stronger Egg Mobile without ending the game!
+    storyPhase = "endless";
+    goalPost = null;
+    eggmanBlastOff.active = false;
+    bossMaxHp = Math.min(20, 10 + heroKos * 2);
+    bossHp = bossMaxHp;
+    sonic.hp = sonic.maxHp;
+    eggman.x = -50;
+    eggman.targetX = 72;
+    eggman.attackTimer = 3.2;
+    const mk = heroKos + 1;
+    eggmanSay(`EGG MOBILE MK-${mk}! ROUND ${mk}!`, 2.4);
+    showStoryBanner(
+      `ROUND ${mk} · NONSTOP BATTLE`,
+      "🥚 Dr. Eggman:",
+      `I'm back in Egg Mobile MK-${mk} (${bossMaxHp} HP)! Try and stop me now!`,
+      4.0
+    );
+    addPopup(W * 0.5, 130, `⚔ ROUND ${mk} · EGGMAN MK-${mk} (${bossMaxHp} HP)!`, "#67e8f9");
+    updateHud();
+  }
+
+  function triggerHeroKO() {
+    const ch = getActiveChar();
+    eggmanKos += 1;
+    sonic.koTimer = 1.65;
+    sonic.homingState = null;
+    sonic.rolling = false;
+    sonic.koAnim = {
+      active: true,
+      x: sonic.x,
+      y: sonic.y - 24,
+      vx: 110,
+      vy: -420,
+      rot: 0,
+    };
+    eggman.laserState = "idle";
+    eggman.strikeState = "idle";
+    eggman.plasmaQueue = 0;
+    eggShots = [];
+    eggBombs = [];
+
+    if (Math.floor(score) > bestScore) {
+      bestScore = Math.floor(score);
+      try {
+        localStorage.setItem("sonic_coin_rush_best", String(bestScore));
+      } catch (e) {}
+    }
+    saveShopData();
+
+    AudioEngine.gameOver();
+    triggerShake(13, 0.4);
+    spawnParticles(sonic.x, sonic.y - 26, "#ef4444", 26, 1.4);
+    spawnParticles(sonic.x, sonic.y - 26, "#fde047", 18, 1.2);
+    eggmanSay("HAHAHA! I KNOCKED YOU OUT!", 2.4);
+    addPopup(W * 0.5, 125, `💥 ${ch.name.toUpperCase()} KNOCKED OUT!!`, "#fb7185");
+    addPopup(W * 0.5, 160, "RESPAWNING RIGHT BACK IN...", "#fde047");
+    updateHud();
+  }
+
+  function respawnHero() {
+    const ch = getActiveChar();
+    sonic.koTimer = 0;
+    sonic.koAnim.active = false;
+    sonic.hp = sonic.maxHp;
+    sonic.x = 245;
+    sonic.y = GROUND_Y - 120;
+    sonic.vy = 0;
+    sonic.grounded = false;
+    sonic.jumpsLeft = getMaxJumps();
+    sonic.invulnTimer = 2.4;
+    coins = Math.max(coins, 5);
+    eggman.targetX = eggman.minX;
+    eggman.x = eggman.minX;
+    eggman.attackTimer = 2.8;
+    AudioEngine.powerup();
+    spawnParticles(sonic.x, sonic.y, ch.trail, 20, 1.1);
+    addPopup(sonic.x, sonic.y - 50, `${ch.icon} ${ch.name.toUpperCase()} IS BACK!`, "#4ade80");
     updateHud();
   }
 
@@ -1418,7 +1532,7 @@
   }
 
   function handlePlayerHit(reason, fromEggman = false) {
-    if (sonic.invulnTimer > 0 || sonic.superTimer > 0 || storyPhase === "cutscene") return;
+    if (sonic.invulnTimer > 0 || sonic.superTimer > 0 || storyPhase === "cutscene" || sonic.koTimer > 0) return;
 
     if (sonic.shield) {
       sonic.shield = false;
@@ -1439,24 +1553,13 @@
       return;
     }
 
+    // Direct hits from Dr. Eggman ALWAYS damage Hero HP (so Eggman can actually knock Sonic & friends out!)
+    // Regular hazards scatter coins first, then damage Hero HP at 0 coins.
+    const takesHpDamage = fromEggman || coins <= 0;
+
     if (coins > 0) {
-      // Classic Sonic coin scatter!
-      const dropCount = Math.min(coins, 15);
+      const dropCount = Math.min(coins, fromEggman ? 8 : 15);
       coins = Math.max(0, coins - dropCount);
-      sonic.invulnTimer = 2.1;
-      AudioEngine.ringScatter();
-      triggerShake(10, 0.32);
-      addPopup(sonic.x, sonic.y - 72, `-${dropCount} COINS!`, "#fca5a5");
-
-      if (fromEggman) {
-        eggman.targetX = eggman.minX + 16;
-        eggman.x = eggman.minX + 16;
-        eggmanSay("I ALMOST HAD YOU!");
-      } else {
-        pushEggman(48);
-        eggmanSay("HAHAHA! GOTCHA!");
-      }
-
       for (let i = 0; i < dropCount; i++) {
         const angle = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
         const spd = 220 + Math.random() * 260;
@@ -1469,30 +1572,58 @@
           canCollectAfter: 0.45,
         });
       }
-      updateHud();
-      return;
+      if (!takesHpDamage) {
+        sonic.invulnTimer = 1.9;
+        AudioEngine.ringScatter();
+        triggerShake(10, 0.3);
+        addPopup(sonic.x, sonic.y - 72, `-${dropCount} COINS!`, "#fca5a5");
+        pushEggman(48);
+        eggmanSay("HAHAHA! GOTCHA!");
+        updateHud();
+        return;
+      }
     }
 
-    // Second Chance Heart revive before Game Over!
-    if (sonic.revivesLeft > 0) {
-      sonic.revivesLeft -= 1;
-      coins += 10;
-      sonic.invulnTimer = 2.6;
-      eggman.targetX = eggman.minX;
-      eggman.x = eggman.minX;
-      eggman.laserState = "idle";
-      AudioEngine.powerup();
-      triggerShake(9, 0.3);
-      spawnParticles(sonic.x, sonic.y - 28, "#f43f5e", 26, 1.3);
-      spawnParticles(sonic.x, sonic.y - 28, "#fde047", 16, 1.1);
-      addPopup(sonic.x, sonic.y - 78, "❤️ SECOND CHANCE! +10 COINS!", "#fb7185");
-      eggmanSay("HOW ARE YOU STILL RUNNING?!", 2.2);
-      updateHud();
-      return;
-    }
+    if (takesHpDamage) {
+      sonic.hp = Math.max(0, sonic.hp - 1);
+      sonic.invulnTimer = 1.7;
+      AudioEngine.ringScatter();
+      triggerShake(10, 0.32);
 
-    // 0 coins -> Game Over
-    endGame(reason);
+      if (sonic.hp <= 0) {
+        // Second Chance Heart heals you right back to full HP!
+        if (sonic.revivesLeft > 0) {
+          sonic.revivesLeft -= 1;
+          sonic.hp = sonic.maxHp;
+          coins += 10;
+          sonic.invulnTimer = 2.6;
+          eggman.targetX = eggman.minX;
+          eggman.x = eggman.minX;
+          eggman.laserState = "idle";
+          AudioEngine.powerup();
+          triggerShake(9, 0.3);
+          spawnParticles(sonic.x, sonic.y - 28, "#f43f5e", 26, 1.3);
+          spawnParticles(sonic.x, sonic.y - 28, "#fde047", 16, 1.1);
+          addPopup(sonic.x, sonic.y - 78, "❤️ SECOND CHANCE! FULL HP!", "#fb7185");
+          eggmanSay("HOW ARE YOU STILL STANDING?!", 2.2);
+          updateHud();
+          return;
+        }
+        // Hero knocked out -> auto-respawns so the game NEVER ENDS!
+        triggerHeroKO();
+        return;
+      }
+
+      if (fromEggman) {
+        eggman.targetX = eggman.minX + 18;
+        eggman.x = Math.min(eggman.x, eggman.minX + 45);
+        eggmanSay("HAHAHA! DIRECT HIT!", 1.8);
+      } else {
+        pushEggman(42);
+      }
+      addPopup(sonic.x, sonic.y - 74, `-1 HP! (${sonic.hp}/${sonic.maxHp})`, "#fb7185");
+      updateHud();
+    }
   }
 
   function endGame(reason) {
@@ -1527,15 +1658,21 @@
     coinCountEl.textContent = coins.toLocaleString();
     scoreCountEl.textContent = Math.floor(score).toLocaleString();
     bestCountEl.textContent = Math.max(bestScore, Math.floor(score)).toLocaleString();
-    if (storyPhase === "cutscene" || storyPhase === "victory") {
-      zonePillEl.textContent = "🏆 STAGE CLEAR!";
+    const ch = getActiveChar();
+    koScoreEl.textContent = `${ch.icon}${heroKos} - ${eggmanKos}🥚`;
+    heroHpLabelEl.textContent = `❤️ ${ch.name.toUpperCase()} HP: ${sonic.hp} / ${sonic.maxHp}`;
+    heroHpFillEl.style.width = `${Math.max(0, (sonic.hp / sonic.maxHp) * 100)}%`;
+    heroHpBarEl.classList.toggle("low", sonic.hp <= 2);
+
+    if (storyPhase === "cutscene") {
+      zonePillEl.textContent = "🏆 EGGMAN KO'd!";
       goalBarEl.classList.remove("boss");
       goalLabelEl.textContent = "🏆 EGGMAN DEFEATED!";
       goalFillEl.style.width = "0%";
     } else {
       zonePillEl.textContent = storyPhase === "boss"
         ? "☠ FINAL SHOWDOWN"
-        : (storyPhase === "endless" ? `∞ ENDLESS · ${ZONES[zoneIndex].name}` : ZONES[zoneIndex].name);
+        : `∞ ${ZONES[zoneIndex].name}`;
       goalBarEl.classList.toggle("boss", storyPhase === "boss" || bossHp <= 4);
       goalLabelEl.textContent = `☠ EGGMAN HP: ${bossHp} / ${bossMaxHp}`;
       goalFillEl.style.width = `${Math.max(0, (bossHp / bossMaxHp) * 100)}%`;
@@ -1551,7 +1688,6 @@
     }
     bankTopCountEl.textContent = shopData.bankCoins.toLocaleString();
     shopBankCountEl.textContent = shopData.bankCoins.toLocaleString();
-    const ch = getActiveChar();
     activeRunnerTagEl.textContent = `Runner: ${ch.icon} ${ch.name} · ${ch.powerName}`;
 
     // Super Power Meter & Button state
@@ -1684,6 +1820,36 @@
       return;
     }
 
+    // Hero Knocked-Out tumbling animation & auto-respawn (Game NEVER ends!)
+    if (sonic.koTimer > 0) {
+      sonic.koTimer -= dt;
+      if (sonic.koAnim.active) {
+        sonic.koAnim.x += sonic.koAnim.vx * dt;
+        sonic.koAnim.y += sonic.koAnim.vy * dt;
+        sonic.koAnim.vy += 1200 * dt;
+        sonic.koAnim.rot += 12 * dt;
+      }
+      eggman.y = GROUND_Y - 76 + Math.sin(worldTime * 8) * 10;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.vy += 450 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.life -= dt;
+        pop.y -= 55 * dt;
+        if (pop.life <= 0) popups.splice(i, 1);
+      }
+      if (sonic.koTimer <= 0) {
+        respawnHero();
+      }
+      return;
+    }
+
     const superActive = sonic.superTimer > 0;
     const isChaosControl = superActive && (ch.id === "shadow" || ch.id === "hypershadow");
     const enemyTimeScale = isChaosControl ? 0.22 : 1;
@@ -1805,7 +1971,7 @@
         if (goalPost.spinTimer > 0) goalPost.spinTimer -= dt;
       }
       if (cutsceneTimer <= 0) {
-        showVictoryScreen();
+        respawnNextEggman();
         return;
       }
     }
@@ -2481,7 +2647,7 @@
         sonic.x > eggman.x + 20
       ) {
         eggman.laserHitPlayer = true;
-        handlePlayerHit("Dr. Eggman's laser zapped Sonic with 0 coins!");
+        handlePlayerHit("Dr. Eggman's laser zapped Sonic!", true);
       }
       if (eggman.laserTimer <= 0) {
         eggman.laserState = "idle";
@@ -2566,7 +2732,7 @@
             // Explodes on Sonic!
             eggBombs.splice(i, 1);
             spawnParticles(b.x, b.y, "#f97316", 20, 1.2);
-            handlePlayerHit("Dr. Eggman's bomb blasted Sonic with 0 coins!");
+            handlePlayerHit("Dr. Eggman's bomb blasted Sonic!", true);
             continue;
           }
         }
@@ -3095,6 +3261,29 @@
   function drawSonic() {
     const ch = getActiveChar();
 
+    // If Hero was just knocked out by Eggman, draw tumbling KO animation!
+    if (sonic.koTimer > 0 && sonic.koAnim.active) {
+      ctx.save();
+      ctx.translate(sonic.koAnim.x, sonic.koAnim.y);
+      ctx.rotate(sonic.koAnim.rot);
+      ctx.fillStyle = ch.primary;
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 1.4);
+      ctx.stroke();
+      ctx.font = "900 18px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("✕ ✕", 0, 0);
+      ctx.restore();
+      return;
+    }
+
     // Motion afterimage trail (uses equipped Shop Trail!)
     for (let i = 0; i < sonic.trail.length; i++) {
       const t = sonic.trail[i];
@@ -3568,6 +3757,21 @@
       ctx.beginPath();
       ctx.arc(0, 1, 2.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating Hero HP bar right above Sonic & friends during gameplay!
+    if (mode === "playing" && sonic.koTimer <= 0) {
+      const hBarW = 48;
+      const hBarH = 6;
+      const hbx = x - hBarW / 2;
+      const hby = y - (isBall ? 52 : 68) - (shopData.selectedTrail === "crown" ? 14 : 0);
+      const hRatio = Math.max(0, sonic.hp / sonic.maxHp);
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+      ctx.fillRect(hbx - 2, hby - 2, hBarW + 4, hBarH + 4);
+      ctx.fillStyle = hRatio > 0.5 ? "#4ade80" : (hRatio > 0.25 ? "#facc15" : "#f43f5e");
+      ctx.fillRect(hbx, hby, hBarW * hRatio, hBarH);
       ctx.restore();
     }
 
