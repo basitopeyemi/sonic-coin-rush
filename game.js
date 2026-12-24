@@ -3397,140 +3397,154 @@
       ctx.arc(38, 4, 3.5, 0, Math.PI * 2);
       ctx.fill();
     } else if (sonic.form === "wolf" && !sonic.rolling) {
-      // ==================== WOLF / WEREHOG FORM ====================
-      const bob = Math.abs(Math.sin(sonic.runCycle)) * 5;
+      // ==================== FOUR-LEGGED RUNNING WOLF FORM ====================
+      const stride = sonic.runCycle * 1.05;
+      const bob = Math.abs(Math.sin(stride)) * 4;
       ctx.translate(x, y - bob);
-      ctx.rotate(sonic.grounded ? 0.12 : -0.1);
+      ctx.rotate(sonic.grounded ? Math.sin(stride) * 0.05 : -0.14);
 
       // Mystical purple lunar aura
-      const wg = ctx.createRadialGradient(0, -30, 6, 0, -30, 42);
-      wg.addColorStop(0, "rgba(139, 92, 246, 0.35)");
+      const wg = ctx.createRadialGradient(0, -24, 6, 0, -24, 46);
+      wg.addColorStop(0, "rgba(139, 92, 246, 0.34)");
       wg.addColorStop(1, "rgba(139, 92, 246, 0)");
       ctx.fillStyle = wg;
       ctx.beginPath();
-      ctx.arc(0, -30, 42, 0, Math.PI * 2);
+      ctx.arc(0, -24, 46, 0, Math.PI * 2);
       ctx.fill();
 
-      // Bushy wagging wolf tail (dark navy + silver tip)
+      // Helper to draw an articulated wolf leg with clawed paw
+      function drawWolfLeg(hipX, hipY, phase, legColor, isFront) {
+        const swing = sonic.grounded ? Math.sin(phase) : (isFront ? 0.8 : -0.8);
+        const lift = sonic.grounded ? Math.max(0, -Math.cos(phase)) * 8 : 5;
+        const kneeX = hipX + swing * 11 + (isFront ? 3 : -4);
+        const kneeY = hipY + 12 - lift * 0.4;
+        const pawX = hipX + swing * 17 + (isFront ? 5 : -3);
+        const pawY = -3 - lift;
+
+        ctx.strokeStyle = legColor;
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(hipX, hipY);
+        ctx.lineTo(kneeX, kneeY);
+        ctx.lineTo(pawX, pawY);
+        ctx.stroke();
+
+        // Silver-white clawed wolf paw
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.ellipse(pawX + 3, pawY + 1, 6, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(pawX + 6, pawY, 4, 2);
+      }
+
+      // 1. Far legs (back-right & front-right, slightly darker for depth!)
+      drawWolfLeg(-18, -22, stride + Math.PI, "#172554", false);
+      drawWolfLeg(14, -22, stride + 0.5, "#172554", true);
+
+      // 2. Bushy wagging wolf tail streaming out behind!
       ctx.save();
-      ctx.translate(-12, -20);
-      ctx.rotate(-0.4 + Math.sin(worldTime * 15) * 0.25);
+      ctx.translate(-26, -28);
+      ctx.rotate(-0.25 + Math.sin(worldTime * 14) * 0.22);
       ctx.fillStyle = "#1e1b4b";
       ctx.beginPath();
-      ctx.ellipse(-14, 0, 18, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(-15, 0, 19, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#cbd5e1";
       ctx.beginPath();
-      ctx.ellipse(-26, 0, 7, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(-28, 0, 8, 6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Powerful running wolf legs & clawed paws
-      const legA = Math.sin(sonic.runCycle) * 16;
-      const legB = Math.sin(sonic.runCycle + Math.PI) * 16;
+      // 3. Sleek horizontal four-legged wolf torso!
       ctx.fillStyle = "#1e3a8a";
       ctx.beginPath();
-      ctx.ellipse(-4 + legB, -8, 12, 7, 0, 0, Math.PI * 2);
-      ctx.ellipse(4 + legA, -8, 12, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(-2, -26, 27, 13, -0.04, 0, Math.PI * 2);
       ctx.fill();
-      // White wolf claws on feet
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(10 + legA, -9, 6, 3);
-      ctx.fillRect(2 + legB, -9, 6, 3);
 
-      // Broad furry Werehog / Wolf torso + shaggy silver chest mane
-      ctx.fillStyle = "#1e3a8a";
-      ctx.beginPath();
-      ctx.ellipse(0, -28, 15, 17, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Spiky Sonic wolf ridge along the back!
+      ctx.fillStyle = "#172554";
+      for (let i = 0; i < 3; i++) {
+        const bx = -14 + i * 11;
+        ctx.beginPath();
+        ctx.moveTo(bx, -37);
+        ctx.lineTo(bx - 12, -45);
+        ctx.lineTo(bx + 6, -36);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Shaggy silver-white neck & chest mane!
       ctx.fillStyle = "#e2e8f0";
       ctx.beginPath();
-      ctx.moveTo(2, -40);
-      ctx.lineTo(14, -32);
-      ctx.lineTo(10, -20);
-      ctx.lineTo(2, -16);
-      ctx.lineTo(-4, -26);
+      ctx.moveTo(12, -37);
+      ctx.lineTo(25, -31);
+      ctx.lineTo(21, -18);
+      ctx.lineTo(10, -16);
+      ctx.lineTo(6, -28);
       ctx.closePath();
       ctx.fill();
 
-      // Giant clawed wolf front arm slashing forward!
-      ctx.strokeStyle = "#1e3a8a";
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(4, -30);
-      ctx.lineTo(22, -24 + Math.sin(sonic.runCycle) * 5);
-      ctx.stroke();
-      ctx.fillStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.arc(24, -24 + Math.sin(sonic.runCycle) * 5, 7, 0, Math.PI * 2);
-      ctx.fill();
-      // 3 sharp white wolf claws!
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      const clawY = -24 + Math.sin(sonic.runCycle) * 5;
-      ctx.beginPath();
-      ctx.moveTo(28, clawY - 4); ctx.lineTo(35, clawY - 6);
-      ctx.moveTo(29, clawY); ctx.lineTo(36, clawY);
-      ctx.moveTo(28, clawY + 4); ctx.lineTo(35, clawY + 6);
-      ctx.stroke();
+      // 4. Near legs (back-left & front-left, bright wolf blue!)
+      drawWolfLeg(-16, -21, stride, "#1e40af", false);
+      drawWolfLeg(16, -21, stride + Math.PI + 0.5, "#1e40af", true);
 
-      // Shaggy spiked wolf mane / quills with silver tips
-      ctx.fillStyle = "#172554";
-      ctx.beginPath();
-      ctx.moveTo(4, -56); ctx.lineTo(-32, -62); ctx.lineTo(-8, -42); ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(0, -47); ctx.lineTo(-34, -45); ctx.lineTo(-6, -34); ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.moveTo(-18, -59); ctx.lineTo(-32, -62); ctx.lineTo(-22, -52); ctx.closePath();
-      ctx.fill();
-
-      // Wolf head
+      // 5. Fierce forward-lunging wolf head!
       ctx.fillStyle = "#1e3a8a";
       ctx.beginPath();
-      ctx.arc(4, -48, 16, 0, Math.PI * 2);
+      ctx.arc(23, -39, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swept-back shaggy wolf mane tufts behind head
+      ctx.fillStyle = "#172554";
+      ctx.beginPath();
+      ctx.moveTo(20, -50); ctx.lineTo(0, -56); ctx.lineTo(14, -40); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.moveTo(8, -53); ctx.lineTo(0, -56); ctx.lineTo(6, -48); ctx.closePath();
       ctx.fill();
 
       // Tall pointed wolf ears
       ctx.fillStyle = "#172554";
       ctx.beginPath();
-      ctx.moveTo(-4, -58); ctx.lineTo(1, -74); ctx.lineTo(9, -58); ctx.closePath();
+      ctx.moveTo(15, -49); ctx.lineTo(18, -64); ctx.lineTo(25, -49); ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#cbd5e1";
       ctx.beginPath();
-      ctx.moveTo(-1, -59); ctx.lineTo(1, -69); ctx.lineTo(5, -59); ctx.closePath();
+      ctx.moveTo(17, -50); ctx.lineTo(19, -59); ctx.lineTo(22, -50); ctx.closePath();
       ctx.fill();
 
-      // Fierce glowing amber-yellow wolf eye!
+      // Glowing amber-yellow wolf eye!
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.ellipse(12, -50, 7, 6, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(29, -41, 6, 5, -0.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.ellipse(13, -50, 4.5, 3.5, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(30, -41, 3.8, 3, -0.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.ellipse(14, -50, 1.4, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(31, -41, 1.3, 2.6, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Wolf snout, dark nose & sharp white fangs!
       ctx.fillStyle = "#cbd5e1";
       ctx.beginPath();
-      ctx.ellipse(17, -41, 11, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(35, -34, 10, 5.2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.ellipse(26, -44, 4, 2.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(43, -36, 3.6, 2.4, 0, 0, Math.PI * 2);
       ctx.fill();
       // Fangs
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.moveTo(18, -37); ctx.lineTo(20, -32); ctx.lineTo(22, -37);
-      ctx.moveTo(23, -37); ctx.lineTo(25, -33); ctx.lineTo(26, -37);
+      ctx.moveTo(35, -30); ctx.lineTo(37, -25); ctx.lineTo(39, -30);
+      ctx.moveTo(40, -30); ctx.lineTo(42, -26); ctx.lineTo(43, -30);
       ctx.fill();
     } else if (isBall) {
       // Supersonic spinning ball (colored per character!)
