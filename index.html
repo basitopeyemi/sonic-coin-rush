@@ -2,9 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Sonic Coin Rush</title>
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#123c8d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sonic Rush" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css?v=10" />
 </head>
 <body>
   <div class="game-shell">
@@ -18,6 +26,7 @@
           <span class="mini-coin">●</span>
           <span id="bankTopCount">0</span>
         </div>
+        <button id="installBtn" class="icon-btn install-btn" title="Download & Install as Mobile App">📲 Install</button>
         <button id="shopBtn" class="icon-btn shop-top-btn" title="Open Shop (B)">🛒 Shop</button>
         <button id="pauseBtn" class="icon-btn" title="Pause (P)">⏸ Pause</button>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound (M)">🔊 Sound</button>
@@ -247,6 +256,18 @@
           <div class="shop-grid" id="shopGrid"></div>
         </div>
       </div>
+
+      <!-- Mobile Install Help Overlay -->
+      <div class="overlay hidden" id="installOverlay">
+        <div class="card compact">
+          <div class="victory-crown">📲 INSTALL MOBILE GAME</div>
+          <h2 class="gameover-title">PLAY AS AN APP!</h2>
+          <p class="tagline" id="installHelpText">Add Sonic Coin Rush to your phone's Home Screen to play full-screen &amp; 100% offline anytime!</p>
+          <div class="btn-row">
+            <button id="closeInstallBtn" class="primary-btn">✓ GOT IT!</button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <!-- Mobile / Mouse quick buttons -->
@@ -261,6 +282,6 @@
     </footer>
   </div>
 
-  <script src="game.js?v=9"></script>
+  <script src="game.js?v=10"></script>
 </body>
 </html>
