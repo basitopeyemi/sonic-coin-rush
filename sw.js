@@ -1,11 +1,11 @@
-const CACHE_NAME = "sonic-coin-rush-v10";
+const CACHE_NAME = "sonic-coin-rush-v11";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
-  "./style.css?v=10",
+  "./style.css?v=11",
   "./game.js",
-  "./game.js?v=10",
+  "./game.js?v=11",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
