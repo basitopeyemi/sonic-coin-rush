@@ -86,7 +86,6 @@
   const muteBtn = document.getElementById("muteBtn");
   const touchJumpBtn = document.getElementById("touchJumpBtn");
   const touchRollBtn = document.getElementById("touchRollBtn");
-  const touchAttackBtn = document.getElementById("touchAttackBtn");
   const touchPowerBtn = document.getElementById("touchPowerBtn");
 
   // Zones (change sky & vibe as player progresses!)
@@ -991,25 +990,6 @@
     sonic.superCharge = Math.min(100, sonic.superCharge + amount * mult);
   }
 
-  function doHomingAttack() {
-    if (mode !== "playing" || countdownTimer > 0 || storyPhase === "cutscene" || sonic.koTimer > 0) return;
-    if (sonic.attackCooldown > 0 || sonic.homingState || eggmanBlastOff.active) return;
-
-    const ch = getActiveChar();
-    sonic.attackCooldown = 2.6;
-    sonic.homingState = {
-      phase: "strike",
-      startX: sonic.x,
-      startY: sonic.y,
-      t: 0,
-    };
-    sonic.rolling = true;
-    sonic.invulnTimer = Math.max(sonic.invulnTimer, 0.75);
-    AudioEngine.jump(true);
-    spawnParticles(sonic.x, sonic.y - 24, ch.trail, 12, 0.9);
-    updateHud();
-  }
-
   function activateSuperPower() {
     if (mode !== "playing" || sonic.koTimer > 0) return;
     if (sonic.superTimer > 0 || sonic.superCharge < 100) return;
@@ -1028,12 +1008,6 @@
     spawnParticles(sonic.x, sonic.y - 28, ch.trail, 28, 1.4);
     spawnParticles(sonic.x, sonic.y - 28, "#ffffff", 14, 1.1);
 
-    // Unleashing ANY Movie Super Power blasts Dr. Eggman directly for 2 HP!
-    if ((storyPhase === "running" || storyPhase === "boss" || storyPhase === "endless") && ch.id !== "knuckles" && ch.id !== "blaze") {
-      superBolts.push({ x1: sonic.x - 10, y1: sonic.y - 28, x2: eggman.x + 10, y2: eggman.y, color: ch.trail, life: 0.35 });
-      damageBoss(`${ch.powerName}!`, 2);
-    }
-
     if (ch.id === "sonic") {
       addPopup(sonic.x + 30, sonic.y - 84, "⚡ BLUE LIGHTNING OVERDRIVE!", "#38bdf8");
       pushEggman(-65);
@@ -1049,13 +1023,8 @@
       eggmanSay("WATCH THAT HAMMER!!", 2.0);
     } else if (ch.id === "knuckles" || ch.id === "blaze") {
       addPopup(sonic.x + 30, sonic.y - 84, ch.id === "blaze" ? "🔥 BURNING BLAZE TORNADO!" : "🔥 FLAMES OF DISASTER!", "#fb923c");
-      knucklesFireball = {
-        x: sonic.x - 16,
-        y: sonic.y - 34,
-        vx: -540,
-        vy: (eggman.y - (sonic.y - 34)) * 2.1,
-      };
-      eggmanSay(ch.id === "blaze" ? "FIRE TORNADO?! YIKES!" : "WHOA! FIRE FISTS?!", 2.0);
+      pushEggman(-75);
+      eggmanSay(ch.id === "blaze" ? "TOO FAST! TOO HOT!" : "WHOA! FIRE FISTS?!", 2.0);
     } else if (ch.id === "shadow") {
       addPopup(sonic.x + 30, sonic.y - 84, "🔥 CHAOS CONTROL!", "#f87171");
       pushEggman(-55);
@@ -1065,85 +1034,11 @@
       sonic.vy = -420;
       sonic.grounded = false;
       pushEggman(-80);
-      eggmanSay("PUT ME DOWN!!", 2.1);
+      eggmanSay("GET BACK HERE!!", 2.1);
     } else if (ch.id === "metalsonic") {
       addPopup(sonic.x + 30, sonic.y - 84, "🤖 V. MAXIMUM OVERDRIVE!", "#38bdf8");
       pushEggman(-85);
       eggmanSay("HEY! YOU WORK FOR ME!", 2.2);
-    } else if (ch.id === "amy") {
-      // Amy Rose: Giant spinning Piko-Piko Hammer shockwave!
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(worldTime * 16);
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(-3, -44, 6, 44);
-      ctx.fillStyle = "#ec4899";
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.fillRect(-18, -56, 36, 18);
-      ctx.strokeRect(-18, -56, 36, 18);
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(-19, -54, 6, 14);
-      ctx.fillRect(13, -54, 6, 14);
-      ctx.restore();
-    } else if (ch.id === "silver") {
-      // Silver: Glowing cyan Psychokinesis rings!
-      ctx.save();
-      for (let r = 0; r < 2; r++) {
-        const rad = 34 + r * 14 + Math.sin(worldTime * 14 + r) * 4;
-        ctx.strokeStyle = r === 0 ? "rgba(34, 211, 238, 0.9)" : "rgba(165, 243, 252, 0.55)";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    } else if (ch.id === "blaze") {
-      // Blaze: Swirling purple-orange fire tornado!
-      ctx.save();
-      const fr = 42 + Math.sin(worldTime * 22) * 5;
-      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, fr);
-      g.addColorStop(0, "rgba(254, 240, 138, 0.55)");
-      g.addColorStop(0.45, "rgba(249, 115, 22, 0.45)");
-      g.addColorStop(0.8, "rgba(168, 85, 247, 0.35)");
-      g.addColorStop(1, "rgba(168, 85, 247, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, fr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    } else if (ch.id === "metalsonic") {
-      // Metal Sonic: V. Maximum Overdrive glowing cyan-red plasma shield!
-      ctx.save();
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 38 + Math.sin(worldTime * 28) * 3, 0, Math.PI * 2);
-      ctx.stroke();
-      drawJaggedBolt(cx - 32, cy, cx + 36, cy, "#38bdf8", 3);
-      ctx.restore();
-    } else if (ch.id === "hypershadow") {
-      // Hyper Shadow: Time-freeze vignette + orbiting glowing crimson Chaos Spears!
-      ctx.save();
-      ctx.fillStyle = "rgba(153, 27, 27, 0.16)";
-      ctx.fillRect(0, 0, W, H);
-      for (let i = 0; i < 6; i++) {
-        const ang = worldTime * 6 + (i / 6) * Math.PI * 2;
-        const sx2 = cx + Math.cos(ang) * 46;
-        const sy2 = cy + Math.sin(ang) * 30;
-        ctx.save();
-        ctx.translate(sx2, sy2);
-        ctx.rotate(ang);
-        ctx.fillStyle = "#f97316";
-        ctx.beginPath();
-        ctx.moveTo(12, 0);
-        ctx.lineTo(-8, -4);
-        ctx.lineTo(-8, 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
     } else if (ch.id === "supersonic") {
       addPopup(sonic.x + 30, sonic.y - 84, "✨ 7 CHAOS EMERALDS!", "#fef08a");
       sonic.vy = -420;
@@ -1157,7 +1052,7 @@
       sonic.grounded = false;
       pushEggman(-105);
       eggman.laserState = "idle";
-      eggmanSay("ULTIMATE POWER?! NOOO!", 2.4);
+      eggmanSay("ULTIMATE SPEED?! NOOO!", 2.4);
     }
     updateHud();
   }
@@ -1659,33 +1554,13 @@
     scoreCountEl.textContent = Math.floor(score).toLocaleString();
     bestCountEl.textContent = Math.max(bestScore, Math.floor(score)).toLocaleString();
     const ch = getActiveChar();
-    koScoreEl.textContent = `${ch.icon}${heroKos} - ${eggmanKos}🥚`;
+    koScoreEl.textContent = `${eggmanKos} 🥚`;
     heroHpLabelEl.textContent = `❤️ ${ch.name.toUpperCase()} HP: ${sonic.hp} / ${sonic.maxHp}`;
     heroHpFillEl.style.width = `${Math.max(0, (sonic.hp / sonic.maxHp) * 100)}%`;
     heroHpBarEl.classList.toggle("low", sonic.hp <= 2);
 
-    if (storyPhase === "cutscene") {
-      zonePillEl.textContent = "🏆 EGGMAN KO'd!";
-      goalBarEl.classList.remove("boss");
-      goalLabelEl.textContent = "🏆 EGGMAN DEFEATED!";
-      goalFillEl.style.width = "0%";
-    } else {
-      zonePillEl.textContent = storyPhase === "boss"
-        ? "☠ FINAL SHOWDOWN"
-        : `∞ ${ZONES[zoneIndex].name}`;
-      goalBarEl.classList.toggle("boss", storyPhase === "boss" || bossHp <= 4);
-      goalLabelEl.textContent = `☠ EGGMAN HP: ${bossHp} / ${bossMaxHp}`;
-      goalFillEl.style.width = `${Math.max(0, (bossHp / bossMaxHp) * 100)}%`;
-    }
-
-    // Homing Attack button cooldown state
-    if (sonic.attackCooldown > 0) {
-      touchAttackBtn.classList.remove("ready");
-      touchAttackBtn.textContent = `⚔ ATTACK (${Math.ceil(sonic.attackCooldown)}s)`;
-    } else {
-      touchAttackBtn.classList.add("ready");
-      touchAttackBtn.textContent = "⚔ ATTACK EGGMAN (F)";
-    }
+    zonePillEl.textContent = `∞ ${ZONES[zoneIndex].name}`;
+    goalBarEl.classList.add("hidden");
     bankTopCountEl.textContent = shopData.bankCoins.toLocaleString();
     shopBankCountEl.textContent = shopData.bankCoins.toLocaleString();
     activeRunnerTagEl.textContent = `Runner: ${ch.icon} ${ch.name} · ${ch.powerName}`;
@@ -1882,50 +1757,26 @@
       if (startLine.x < -120) startLine = null;
     }
 
-    // Zone progression (Zones 1-3 every 4,500 px -> Final Showdown at 13,500 px!)
-    if (storyPhase === "running") {
-      if (distance >= BOSS_TRIGGER_DIST) {
-        storyPhase = "boss";
-        eggman.attackTimer = 1.4;
-        AudioEngine.zoneUp();
-        triggerShake(8, 0.3);
-        eggmanSay("FINAL SHOWDOWN! FINISH ME IF YOU CAN!", 2.6);
+    // Endless zone rotation (Green Hill -> Sunset Canyon -> Starlight Zone -> repeat!)
+    const newZone = Math.floor(distance / 4500) % ZONES.length;
+    if (newZone !== zoneIndex) {
+      zoneIndex = newZone;
+      AudioEngine.zoneUp();
+      addPopup(W * 0.5, 130, ZONES[zoneIndex].name + "!", "#67e8f9");
+      if (zoneIndex === 1) {
         showStoryBanner(
-          "FINAL CHAPTER · EGGMAN'S LAST STAND",
-          "🥚 Dr. Eggman:",
-          `Only ${bossHp} HP left on my Egg Mobile! Press [F] to Homing Attack, kick bombs back, or use Super Power [E]!`,
-          5.2
+          "CHAPTER 2 · SUNSET CANYON CHASE",
+          `${ch.icon} ${ch.name}:`,
+          "Dr. Eggman is right on our tail! Dodge his claw strikes, plasma blasts, lasers, and bombs!",
+          4.6
         );
-        addPopup(W * 0.5, 130, `☠ FINISH DR. EGGMAN! (${bossHp} HP LEFT!)`, "#fca5a5");
-      } else {
-        const newZone = Math.min(ZONES.length - 1, Math.floor(distance / 4500));
-        if (newZone !== zoneIndex) {
-          zoneIndex = newZone;
-          AudioEngine.zoneUp();
-          addPopup(W * 0.5, 130, ZONES[zoneIndex].name + "!", "#67e8f9");
-          if (zoneIndex === 1) {
-            showStoryBanner(
-              "CHAPTER 2 · SUNSET CANYON CHASE",
-              `${ch.icon} ${ch.name}:`,
-              "Dr. Eggman is heading for his canyon fortress! Dodge his lasers and kick his bombs right back!",
-              4.6
-            );
-          } else if (zoneIndex === 2) {
-            showStoryBanner(
-              "CHAPTER 3 · STARLIGHT SHOWDOWN",
-              `${ch.icon} ${ch.name}:`,
-              "Night falls over Eggman's city! His final hideout is just ahead—let's finish this!",
-              4.6
-            );
-          }
-        }
-      }
-    } else if (storyPhase === "endless") {
-      const newZone = Math.floor(distance / 5000) % ZONES.length;
-      if (newZone !== zoneIndex) {
-        zoneIndex = newZone;
-        AudioEngine.zoneUp();
-        addPopup(W * 0.5, 130, ZONES[zoneIndex].name + "!", "#67e8f9");
+      } else if (zoneIndex === 2) {
+        showStoryBanner(
+          "CHAPTER 3 · STARLIGHT SHOWDOWN",
+          `${ch.icon} ${ch.name}:`,
+          "Night falls over Eggman's city! Keep running and don't let him catch you!",
+          4.6
+        );
       }
     }
 
@@ -2092,17 +1943,14 @@
           }
 
           if (!zapped) {
-            for (const b of eggBombs) {
-              if (!b.reflected && b.age > 0.25 && b.x > sonic.x - 20 && b.x < W - 40) {
-                b.reflected = true;
-                const aimDx = eggman.x - b.x;
-                const aimDy = eggman.y - b.y;
-                const aimDist = Math.max(1, Math.hypot(aimDx, aimDy));
-                b.vx = (aimDx / aimDist) * 650;
-                b.vy = (aimDy / aimDist) * 650 - 50;
-                AudioEngine.bombReflect();
+            for (let bi = eggBombs.length - 1; bi >= 0; bi--) {
+              const b = eggBombs[bi];
+              if (b.age > 0.25 && b.x > sonic.x - 20 && b.x < W - 40) {
+                eggBombs.splice(bi, 1);
+                AudioEngine.enemyPop();
                 superBolts.push({ x1: originX, y1: originY, x2: b.x, y2: b.y, color: boltColor, life: 0.22 });
-                addPopup(b.x, b.y - 24, "AUTO COUNTER!", boltColor);
+                spawnParticles(b.x, b.y, boltColor, 12, 0.9);
+                addPopup(b.x, b.y - 24, "BOMB CLEARED!", boltColor);
                 zapped = true;
                 break;
               }
@@ -2710,31 +2558,17 @@
           spawnParticles(b.x, GROUND_Y - 2, "#f97316", 6, 0.6);
         }
 
-        // Interaction with Sonic (after 0.28s launch grace)
+        // Interaction with Sonic (after 0.28s launch grace — Egg Bombs cannot hurt Eggman; dodge or block with Super Power!)
         if (b.age > 0.28 && Math.hypot(b.x - sonic.x, b.y - (sonic.y - 26)) < 36) {
-          if (sonicBall || boostTimer > 0 || superActive) {
-            // Bounce the bomb straight back at Dr. Eggman!!
-            b.reflected = true;
-            const aimDx = eggman.x - b.x;
-            const aimDy = eggman.y - b.y;
-            const aimDist = Math.max(1, Math.hypot(aimDx, aimDy));
-            b.vx = (aimDx / aimDist) * 620;
-            b.vy = (aimDy / aimDist) * 620 - 60;
-            if (!sonic.grounded && !sonic.rolling) {
-              sonic.vy = -520;
-              sonic.jumpsLeft = Math.max(1, sonic.jumpsLeft);
-            }
-            AudioEngine.bombReflect();
-            triggerShake(4, 0.14);
-            spawnParticles(b.x, b.y, "#38bdf8", 14, 0.9);
-            addPopup(b.x, b.y - 26, "COUNTER KICK!", "#38bdf8");
+          eggBombs.splice(i, 1);
+          if (superActive) {
+            spawnParticles(b.x, b.y, ch.trail, 14, 0.9);
+            addPopup(b.x, b.y - 26, "BLOCKED!", ch.trail);
           } else {
-            // Explodes on Sonic!
-            eggBombs.splice(i, 1);
             spawnParticles(b.x, b.y, "#f97316", 20, 1.2);
             handlePlayerHit("Dr. Eggman's bomb blasted Sonic!", true);
-            continue;
           }
+          continue;
         }
       }
 
@@ -2771,15 +2605,9 @@
       });
     }
 
-    // Check if Eggman catches up to Sonic (skip during active Claw Lunge which has its own strike check!)
-    if (eggman.strikeState === "idle" && eggman.x >= sonic.x - 42 && sonic.invulnTimer <= 0 && !sonic.homingState) {
-      if (sonicBall || boostTimer > 0 || superActive) {
-        sonic.vy = -520;
-        sonic.invulnTimer = 0.8;
-        damageBoss("SPIN HIT!", 1);
-      } else {
-        handlePlayerHit("Dr. Eggman caught Sonic!", true);
-      }
+    // Check if Eggman catches up to Sonic (Eggman cannot be attacked—only dodge and escape!)
+    if (eggman.strikeState === "idle" && eggman.x >= sonic.x - 42 && sonic.invulnTimer <= 0) {
+      handlePlayerHit("Dr. Eggman caught Sonic!", true);
     }
     } // end non-cutscene Eggman block
 
@@ -3970,22 +3798,6 @@
       ctx.fill();
     }
 
-    // Floating HP bar right above Dr. Eggman during gameplay!
-    if (mode === "playing" && !eggmanBlastOff.active) {
-      const barW = 66;
-      const barH = 8;
-      const bx = -barW / 2;
-      const by = -54;
-      const ratio = Math.max(0, bossHp / bossMaxHp);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
-      ctx.fillStyle = ratio > 0.5 ? "#22c55e" : (ratio > 0.25 ? "#facc15" : "#ef4444");
-      ctx.fillRect(bx, by, barW * ratio, barH);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
-    }
-
     // Comic taunt speech bubble
     if (eggman.tauntTimer > 0 && eggman.tauntText && mode === "playing") {
       ctx.save();
@@ -3994,7 +3806,7 @@
       const bw = tw + 18;
       const bh = 24;
       const bx = -bw / 2 + 12;
-      const by = -86;
+      const by = -68;
 
       ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = "#0f172a";
@@ -4901,13 +4713,6 @@
       return;
     }
 
-    if (e.code === "KeyF") {
-      if (mode === "playing" && !e.repeat) {
-        doHomingAttack();
-      }
-      return;
-    }
-
     if (e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
       if (mode === "playing" && !e.repeat) {
         activateSuperPower();
@@ -4927,20 +4732,6 @@
   });
 
   window.addEventListener("keyup", (e) => {
-    if (e.code === "KeyF") {
-      if (mode === "playing" && !e.repeat) {
-        doHomingAttack();
-      }
-      return;
-    }
-
-    if (e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
-      if (mode === "playing" && !e.repeat) {
-        activateSuperPower();
-      }
-      return;
-    }
-
     if (e.code === "ArrowDown" || e.code === "KeyS") {
       keys.down = false;
     }
@@ -5003,11 +4794,6 @@
   });
   touchRollBtn.addEventListener("pointerleave", () => {
     keys.down = false;
-  });
-
-  touchAttackBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    doHomingAttack();
   });
 
   touchPowerBtn.addEventListener("pointerdown", (e) => {
