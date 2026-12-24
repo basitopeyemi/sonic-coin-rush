@@ -3410,190 +3410,345 @@
       ctx.beginPath();
       ctx.arc(38, 4, 3.5, 0, Math.PI * 2);
       ctx.fill();
-    } else if (sonic.form === "bike" && !sonic.rolling) {
-      // ==================== SUPERSONIC RACING BIKE FORM ====================
+    } else if (sonic.form === "bike") {
+      // ==================== HERO RIDING ON TOP OF A REAL MOTORCYCLE ====================
       const wheelRot = distance * 0.16;
-      const wheelie = !sonic.grounded ? -0.26 : (boostTimer > 0 ? -0.14 : Math.sin(worldTime * 22) * 0.015);
+      const wheelie = !sonic.grounded ? -0.22 : (boostTimer > 0 ? -0.12 : Math.sin(worldTime * 20) * 0.015);
       ctx.translate(x, y);
       ctx.rotate(wheelie);
 
-      // Glowing headlight cone ahead of the superbike!
-      const beam = ctx.createLinearGradient(28, -24, 115, -10);
+      // Glowing headlight beam shining ahead on the road!
+      const beam = ctx.createLinearGradient(32, -26, 120, -8);
       beam.addColorStop(0, "rgba(254, 249, 195, 0.45)");
       beam.addColorStop(1, "rgba(254, 249, 195, 0)");
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(28, -26);
-      ctx.lineTo(112, -36);
-      ctx.lineTo(112, -2);
-      ctx.lineTo(28, -18);
+      ctx.moveTo(32, -28);
+      ctx.lineTo(120, -38);
+      ctx.lineTo(120, -2);
+      ctx.lineTo(32, -18);
       ctx.closePath();
       ctx.fill();
 
-      // Rear nitro exhaust pipe & roaring flame!
-      ctx.fillStyle = "#94a3b8";
+      // Chrome exhaust pipe + roaring nitro flame!
+      ctx.fillStyle = "#cbd5e1";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(-16, -15);
-      ctx.lineTo(-33, -20);
-      ctx.lineTo(-31, -13);
-      ctx.lineTo(-14, -10);
+      ctx.moveTo(-14, -14);
+      ctx.lineTo(-36, -19);
+      ctx.lineTo(-34, -12);
+      ctx.lineTo(-12, -9);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
       const flameLen = 14 + Math.sin(worldTime * 48) * 7 + (boostTimer > 0 ? 12 : 0);
       ctx.fillStyle = "#f97316";
       ctx.beginPath();
-      ctx.moveTo(-32, -20);
-      ctx.lineTo(-32 - flameLen, -17);
-      ctx.lineTo(-31, -13);
+      ctx.moveTo(-35, -19);
+      ctx.lineTo(-35 - flameLen, -16);
+      ctx.lineTo(-34, -12);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#fef08a";
       ctx.beginPath();
-      ctx.moveTo(-32, -18.5);
-      ctx.lineTo(-32 - flameLen * 0.55, -17);
-      ctx.lineTo(-31, -15);
+      ctx.moveTo(-35, -17.5);
+      ctx.lineTo(-35 - flameLen * 0.55, -16);
+      ctx.lineTo(-34, -14);
       ctx.closePath();
       ctx.fill();
 
-      // Helper to draw spinning neon racing wheels
+      // Helper to draw realistic spinning motorcycle tires
       function drawBikeWheel(wx, wy) {
         ctx.save();
         ctx.translate(wx, wy);
         ctx.rotate(wheelRot);
-        // Rubber tire
+        // Thick black tire
         ctx.fillStyle = "#0f172a";
         ctx.beginPath();
-        ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
         ctx.fill();
-        // Glowing neon rim
-        ctx.strokeStyle = ch.trail;
+        // Metallic silver rim
+        ctx.strokeStyle = "#cbd5e1";
         ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
         ctx.stroke();
         // Spinning spokes
-        ctx.strokeStyle = "#e2e8f0";
+        ctx.strokeStyle = "#94a3b8";
         ctx.lineWidth = 1.6;
-        for (let s = 0; s < 4; s++) {
-          const a = (s / 4) * Math.PI * 2;
+        for (let s = 0; s < 5; s++) {
+          const a = (s / 5) * Math.PI * 2;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(Math.cos(a) * 7.5, Math.sin(a) * 7.5);
+          ctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
           ctx.stroke();
         }
         ctx.fillStyle = "#facc15";
         ctx.beginPath();
-        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // Rear & front racing wheels!
-      drawBikeWheel(-20, -12.5);
-      drawBikeWheel(22, -12.5);
+      // Rear & front wheels
+      drawBikeWheel(-23, -13);
+      drawBikeWheel(25, -13);
 
-      // Front fork connecting handlebars to front wheel
-      ctx.strokeStyle = "#cbd5e1";
+      // Silver motorcycle frame tubes & engine block (distinct from the rider!)
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(-12, -23, 22, 11);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-23, -13);
+      ctx.lineTo(-8, -26);
+      ctx.lineTo(14, -29);
+      ctx.lineTo(25, -13);
+      ctx.stroke();
+
+      // Sleek bright-red motorcycle gas tank & front fender
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.ellipse(9, -30, 13, 6.5, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(2, -31, 14, 2.5);
+
+      // Front chrome fork & handlebars
+      ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(22, -13);
-      ctx.lineTo(13, -34);
+      ctx.moveTo(25, -13);
+      ctx.lineTo(15, -39);
       ctx.stroke();
-
-      // Main aerodynamic Superbike chassis (colored to your hero!)
-      ctx.fillStyle = ch.primary;
+      // Handlebar grip & round headlight
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(-26, -24);
-      ctx.lineTo(-4, -22);
-      ctx.lineTo(14, -34);
-      ctx.lineTo(31, -24);
-      ctx.lineTo(24, -14);
-      ctx.lineTo(-14, -12);
-      ctx.closePath();
-      ctx.fill();
-
-      // Bold racing stripe & engine block
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(-10, -21, 18, 9);
-      ctx.fillStyle = "#facc15";
-      ctx.beginPath();
-      ctx.moveTo(-18, -22);
-      ctx.lineTo(24, -24);
-      ctx.lineTo(20, -20);
-      ctx.lineTo(-15, -19);
-      ctx.closePath();
-      ctx.fill();
-
-      // Sleek tinted windshield visor & glowing headlight
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.moveTo(14, -34);
-      ctx.lineTo(24, -41);
-      ctx.lineTo(28, -28);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(15, -39);
+      ctx.lineTo(10, -40);
+      ctx.stroke();
       ctx.fillStyle = "#fef9c3";
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(29, -23, 3.8, 0, Math.PI * 2);
+      ctx.arc(27, -27, 4.8, 0, Math.PI * 2);
       ctx.fill();
-
-      // Hero crouched low over the bike, gripping the handlebars!
-      // Rider torso leaning forward
-      ctx.fillStyle = ch.primary;
-      ctx.beginPath();
-      ctx.ellipse(-5, -34, 11, 8, -0.45, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rider arm reaching to handlebars + white glove
-      ctx.strokeStyle = ch.id === "sonic" || ch.id === "supersonic" ? "#fed7aa" : ch.primary;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.moveTo(0, -35);
-      ctx.lineTo(13, -33);
       ctx.stroke();
-      ctx.fillStyle = "#ffffff";
+
+      // Rear red fender & padded black leather seat!
+      ctx.fillStyle = "#dc2626";
       ctx.beginPath();
-      ctx.arc(14, -33, 4.5, 0, Math.PI * 2);
+      ctx.arc(-23, -15, 14, Math.PI * 1.08, Math.PI * 1.85);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#dc2626";
+      ctx.stroke();
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.ellipse(-9, -27, 12, 4.5, 0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rider swept-back quills & head!
+      // ==================== FULL HERO SITTING ON THE SEAT ====================
+      ctx.save();
+      ctx.translate(-6, -29); // Sitting clearly ON TOP of the bike seat!
+
+      // Tails' twin tails streaming out behind the motorcycle!
+      if (ch.id === "tails") {
+        for (let t = 0; t < 2; t++) {
+          const wag = Math.sin(worldTime * 18 + t * Math.PI) * 0.3;
+          ctx.save();
+          ctx.translate(-8, -4);
+          ctx.rotate(-0.35 + t * 0.4 + wag);
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.ellipse(-14, 0, 15, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(-23, 0, 6.5, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (ch.id === "blaze") {
+        ctx.strokeStyle = "#9333ea";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -4);
+        ctx.quadraticCurveTo(-24, -10 + Math.sin(worldTime * 14) * 5, -30, -14);
+        ctx.stroke();
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(-31, -15, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rider leg bent down onto the motorcycle foot pedal + sneaker!
+      ctx.strokeStyle = ch.primary;
+      ctx.lineWidth = 5.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-2, -2);
+      ctx.lineTo(8, 5);
+      ctx.lineTo(3, 14);
+      ctx.stroke();
+      drawShoe(4, 15, ch.shoe);
+
+      // Rider upright torso & belly clearly above the seat!
       ctx.fillStyle = ch.primary;
       ctx.beginPath();
-      ctx.moveTo(2, -52);
-      ctx.lineTo(-24, -56);
-      ctx.lineTo(-4, -42);
-      ctx.closePath();
+      ctx.ellipse(0, -14, 10, 13, 0.14, 0, Math.PI * 2);
       ctx.fill();
+      if (ch.id === "amy") {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.moveTo(-8, -20);
+        ctx.lineTo(9, -20);
+        ctx.lineTo(12, -2);
+        ctx.lineTo(-11, -2);
+        ctx.closePath();
+        ctx.fill();
+      } else if (ch.id === "metalsonic") {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(4, -14, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(4, -14, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = ch.belly;
+        ctx.beginPath();
+        ctx.ellipse(4, -14, 6, 8, 0.14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rider arm reaching forward gripping the handlebars + white glove!
+      ctx.strokeStyle = ch.id === "sonic" || ch.id === "supersonic" || ch.id === "amy" ? "#fed7aa" : ch.primary;
+      ctx.lineWidth = 4.8;
       ctx.beginPath();
-      ctx.moveTo(-2, -45);
-      ctx.lineTo(-26, -44);
-      ctx.lineTo(-4, -36);
-      ctx.closePath();
+      ctx.moveTo(3, -19);
+      ctx.lineTo(17, -11);
+      ctx.stroke();
+      ctx.fillStyle = ch.id === "metalsonic" ? "#94a3b8" : "#ffffff";
+      ctx.beginPath();
+      ctx.arc(18, -11, ch.id === "knuckles" ? 6.5 : 5, 0, Math.PI * 2);
       ctx.fill();
 
+      // Rider quills / hair / dreadlocks!
+      ctx.fillStyle = ch.primary;
+      if (ch.id === "knuckles") {
+        ctx.beginPath();
+        ctx.ellipse(-8, -28, 9, 13, 0.35, 0, Math.PI * 2);
+        ctx.ellipse(-14, -24, 7.5, 11, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id === "amy") {
+        ctx.beginPath();
+        ctx.ellipse(-7, -29, 9.5, 11, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id === "silver") {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(4, -41); ctx.lineTo(16, -54); ctx.lineTo(13, -38); ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-2, -39); ctx.lineTo(2, -54); ctx.lineTo(9, -39); ctx.closePath();
+        ctx.fill();
+      } else if (ch.id === "blaze") {
+        ctx.beginPath();
+        ctx.moveTo(-3, -40); ctx.lineTo(-24, -47); ctx.lineTo(-12, -32); ctx.closePath();
+        ctx.fill();
+      } else if (ch.id !== "tails") {
+        const liftUp = (ch.id === "supersonic" || ch.id === "hypershadow") ? -9 : 0;
+        ctx.beginPath();
+        ctx.moveTo(4, -40); ctx.lineTo(-26, -44 + liftUp); ctx.lineTo(-5, -29); ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, -33); ctx.lineTo(-28, -31 + liftUp * 0.6); ctx.lineTo(-5, -23); ctx.closePath();
+        ctx.fill();
+        if (ch.id === "shadow" || ch.id === "hypershadow") {
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(-1, -38); ctx.lineTo(-22, -42 + liftUp);
+          ctx.moveTo(-3, -30); ctx.lineTo(-23, -29 + liftUp * 0.6);
+          ctx.stroke();
+        }
+      }
+
+      // Rider full head
       ctx.fillStyle = ch.head;
       ctx.beginPath();
-      ctx.arc(4, -45, 11.5, 0, Math.PI * 2);
+      ctx.arc(4, -32, 13, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rider eye & muzzle focused ahead!
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.ellipse(10, -47, 5.5, 7, -0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = ch.eye;
-      ctx.beginPath();
-      ctx.ellipse(12, -47, 2.8, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Amy headband / Ear
+      if (ch.id === "amy") {
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(4, -32, 12.5, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.stroke();
+      }
+      if (ch.id !== "knuckles") {
+        const earH = ch.id === "tails" ? 12 : 8;
+        ctx.fillStyle = ch.head;
+        ctx.beginPath();
+        ctx.moveTo(-2, -41); ctx.lineTo(3, -42 - earH); ctx.lineTo(9, -40); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = ch.muzzle;
+        ctx.beginPath();
+        ctx.moveTo(0, -41); ctx.lineTo(3, -41 - earH * 0.6); ctx.lineTo(6, -41); ctx.closePath();
+        ctx.fill();
+      }
+
+      // Rider eyes (Metal Sonic visor vs hero eyes)
+      if (ch.id === "metalsonic") {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(10, -34, 7.5, 6.5, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.ellipse(12, -34, 3.8, 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(10, -34, 6.5, 8.2, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ch.eye;
+        ctx.beginPath();
+        ctx.ellipse(12, -34, 3, 4.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(12.5, -34, 1.6, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(11.5, -36, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rider muzzle, nose & smile
       ctx.fillStyle = ch.muzzle;
       ctx.beginPath();
-      ctx.ellipse(12, -39, 7, 4.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(12, -26, 8, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(18, -41, 2.4, 0, Math.PI * 2);
+      ctx.ellipse(19, -28, 3.2, 2, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#7c2d12";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(11, -25, 3.5, 0.1, Math.PI * 0.7);
+      ctx.stroke();
+
+      ctx.restore();
     } else if (isBall) {
       // Supersonic spinning ball (colored per character!)
       const cy = y - 21;
