@@ -8,6 +8,27 @@
   const H = 540;
   const GROUND_Y = 442;
   const GRAVITY = 2150;
+  let isPortraitMobile = false;
+
+  function syncCanvasResolution() {
+    const parent = canvas.parentElement;
+    const rect = parent ? parent.getBoundingClientRect() : { width: 960, height: 540 };
+    const wantPortrait = window.innerWidth <= 760 && rect.height > rect.width * 1.02;
+    isPortraitMobile = wantPortrait;
+    if (wantPortrait) {
+      const targetW = 540;
+      const targetH = Math.max(660, Math.min(1120, Math.round(targetW * (rect.height / Math.max(1, rect.width)))));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    } else {
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W;
+        canvas.height = H;
+      }
+    }
+  }
 
   // UI elements
   const coinCountEl = document.getElementById("coinCount");
@@ -5365,20 +5386,21 @@
       const n = Math.max(1, Math.min(3, Math.ceil(countdownTimer / 0.55)));
       const label = String(n);
       const col = n === 3 ? "#ef4444" : (n === 2 ? "#facc15" : "#4ade80");
+      const cxText = isPortraitMobile ? 330 : W * 0.5;
       ctx.save();
       ctx.font = "900 84px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 10;
-      ctx.strokeText(label, W * 0.5, H * 0.44);
+      ctx.strokeText(label, cxText, H * 0.44);
       ctx.fillStyle = col;
-      ctx.fillText(label, W * 0.5, H * 0.44);
+      ctx.fillText(label, cxText, H * 0.44);
       ctx.font = "900 18px 'Segoe UI', sans-serif";
       ctx.lineWidth = 4;
-      ctx.strokeText("GET READY AT THE STARTING LINE!", W * 0.5, H * 0.57);
+      ctx.strokeText("GET READY AT THE STARTING LINE!", cxText, H * 0.57);
       ctx.fillStyle = "#e0f2fe";
-      ctx.fillText("GET READY AT THE STARTING LINE!", W * 0.5, H * 0.57);
+      ctx.fillText("GET READY AT THE STARTING LINE!", cxText, H * 0.57);
       ctx.restore();
     }
   }
@@ -5459,7 +5481,46 @@
 
   function render() {
     ctx.save();
-    if (shakeTimer > 0) {
+
+    if (isPortraitMobile) {
+      const z = ZONES[zoneIndex];
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const viewW = 600;
+      const scale = cw / viewW;
+      const camX = 30;
+      const groundScreenY = Math.round(ch * 0.78);
+      const offsetY = groundScreenY - GROUND_Y * scale;
+
+      // Seamless full-height portrait sky backdrop above the world
+      const skyFill = ctx.createLinearGradient(0, 0, 0, Math.max(1, groundScreenY));
+      skyFill.addColorStop(0, z.skyTop);
+      skyFill.addColorStop(0.65, z.skyMid);
+      skyFill.addColorStop(1, z.skyBot);
+      ctx.fillStyle = skyFill;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Seamless checkered earth extension below the world ground
+      const worldBotY = Math.floor(H * scale + offsetY);
+      if (worldBotY < ch) {
+        const tile = Math.round(28 * scale);
+        const scrollPx = Math.floor((distance * scale) % (tile * 2));
+        for (let r = 0; worldBotY + r * tile < ch + tile; r++) {
+          for (let c = -2; c * tile < cw + tile * 2; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? z.dirtA : z.dirtB;
+            ctx.fillRect(c * tile - scrollPx, worldBotY + r * tile - 2, tile + 1, tile + 1);
+          }
+        }
+      }
+
+      if (shakeTimer > 0) {
+        const ox = (Math.random() - 0.5) * shakeIntensity * 2;
+        const oy = (Math.random() - 0.5) * shakeIntensity * 2;
+        ctx.translate(ox, oy);
+      }
+      ctx.translate(-camX * scale, offsetY);
+      ctx.scale(scale, scale);
+    } else if (shakeTimer > 0) {
       const ox = (Math.random() - 0.5) * shakeIntensity * 2;
       const oy = (Math.random() - 0.5) * shakeIntensity * 2;
       ctx.translate(ox, oy);
@@ -5503,7 +5564,7 @@
     shopReturnMode = mode;
     if (mode === "playing") {
       mode = "paused";
-      pauseBtn.textContent = "▶ Resume";
+      pauseBtn.innerHTML = '▶ <span class="btn-label">Resume</span>';
     }
     startOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
@@ -5712,7 +5773,7 @@
     gameOverOverlay.classList.add("hidden");
     victoryOverlay.classList.add("hidden");
     shopOverlay.classList.add("hidden");
-    pauseBtn.textContent = "⏸ Pause";
+    pauseBtn.innerHTML = '⏸ <span class="btn-label">Pause</span>';
     const ch = getActiveChar();
     eggmanSay("READY TO LOSE?!", 1.8);
     showStoryBanner(
@@ -5732,17 +5793,19 @@
     if (mode === "playing") {
       mode = "paused";
       pauseOverlay.classList.remove("hidden");
-      pauseBtn.textContent = "▶ Resume";
+      pauseBtn.innerHTML = '▶ <span class="btn-label">Resume</span>';
     } else if (mode === "paused") {
       mode = "playing";
       pauseOverlay.classList.add("hidden");
-      pauseBtn.textContent = "⏸ Pause";
+      pauseBtn.innerHTML = '⏸ <span class="btn-label">Pause</span>';
     }
   }
 
   function toggleMute() {
     AudioEngine.muted = !AudioEngine.muted;
-    muteBtn.textContent = AudioEngine.muted ? "🔇 Muted" : "🔊 Sound";
+    muteBtn.innerHTML = AudioEngine.muted
+      ? '🔇 <span class="btn-label">Muted</span>'
+      : '🔊 <span class="btn-label">Sound</span>';
   }
 
   window.addEventListener("keydown", (e) => {
@@ -6008,6 +6071,10 @@
     requestAnimationFrame(frame);
   }
 
+  window.addEventListener("resize", syncCanvasResolution);
+  window.addEventListener("orientationchange", () => setTimeout(syncCanvasResolution, 120));
+
+  syncCanvasResolution();
   resetGame();
   requestAnimationFrame(frame);
 })();
