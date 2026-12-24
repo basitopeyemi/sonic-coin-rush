@@ -696,10 +696,46 @@
     return 1 + shopData.upgrades.coinMult + charBonus;
   }
 
-  function makeCoin(x, y) {
+  function makeCoin(x, y, isSky = false) {
     const gemChance = (shopData.upgrades.luckyGems || 0) * 0.08;
     const isGem = gemChance > 0 && Math.random() < gemChance;
-    return { x, y, collected: false, gem: isGem };
+    return { x, y, collected: false, gem: isGem, sky: isSky };
+  }
+
+  function spawnSkyCoins(baseX) {
+    const skyRoll = Math.random();
+    if (skyRoll < 0.42) {
+      const baseSkyY = 92 + Math.random() * 75;
+      for (let i = 0; i < 7; i++) {
+        const sy = baseSkyY + Math.sin((i / 6) * Math.PI * 2) * 30;
+        coinItems.push(makeCoin(baseX + 35 + i * 44, sy, true));
+      }
+    } else if (skyRoll < 0.74) {
+      const cx = baseX + 190;
+      const cy = 128 + Math.random() * 55;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        coinItems.push(makeCoin(cx + Math.cos(ang) * 46, cy + Math.sin(ang) * 34, true));
+      }
+      coinItems.push({ x: cx, y: cy, collected: false, gem: true, sky: true });
+    } else {
+      const sy1 = 88 + Math.random() * 40;
+      for (let i = 0; i < 5; i++) {
+        coinItems.push(makeCoin(baseX + 55 + i * 46, sy1, true));
+        coinItems.push(makeCoin(baseX + 55 + i * 46, sy1 + 44, true));
+      }
+    }
+  }
+
+  function clearSkyCoins() {
+    for (let i = coinItems.length - 1; i >= 0; i--) {
+      if (coinItems[i].sky) {
+        if (!coinItems[i].collected && coinItems[i].x > 0 && coinItems[i].x < W) {
+          spawnParticles(coinItems[i].x, coinItems[i].y, "#fde047", 3, 0.5);
+        }
+        coinItems.splice(i, 1);
+      }
+    }
   }
 
   let activeShopTab = "chars";
@@ -949,10 +985,9 @@
     particles = [];
     popups = [];
 
-    // Starter welcoming coin trail past the Starting Line (ground + sky coins!)
+    // Starter welcoming coin trail past the Starting Line (ground only—sky coins appear when you grab a Glider!)
     for (let i = 0; i < 6; i++) {
       coinItems.push(makeCoin(420 + i * 44, GROUND_Y - 34));
-      coinItems.push(makeCoin(440 + i * 48, 155 - Math.sin((i / 5) * Math.PI) * 40));
     }
     // Welcoming Flying Glider ahead on the track so you can grab it and fly right away!
     powerups.push({
@@ -998,6 +1033,7 @@
     AudioEngine.init();
     if (sonic.form === "glider") {
       sonic.gliderTimer = 0;
+      clearSkyCoins();
     }
     sonic.form = newForm;
     sonic.rolling = false;
@@ -1273,31 +1309,9 @@
       });
     }
 
-    // Spawn rich SKY COINS high in the clouds for Flying Glider mode!
-    const skyRoll = Math.random();
-    if (skyRoll < 0.42) {
-      // Wavy sky coin highway across the clouds
-      const baseSkyY = 92 + Math.random() * 75;
-      for (let i = 0; i < 7; i++) {
-        const sy = baseSkyY + Math.sin((i / 6) * Math.PI * 2) * 30;
-        coinItems.push(makeCoin(startX + 35 + i * 44, sy));
-      }
-    } else if (skyRoll < 0.74) {
-      // Sparkling sky coin ring with a bonus Mega Gem in the middle!
-      const cx = startX + 190;
-      const cy = 128 + Math.random() * 55;
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2;
-        coinItems.push(makeCoin(cx + Math.cos(ang) * 46, cy + Math.sin(ang) * 34));
-      }
-      coinItems.push({ x: cx, y: cy, collected: false, gem: true });
-    } else {
-      // Twin cloud coin streaks
-      const sy1 = 88 + Math.random() * 40;
-      for (let i = 0; i < 5; i++) {
-        coinItems.push(makeCoin(startX + 55 + i * 46, sy1));
-        coinItems.push(makeCoin(startX + 55 + i * 46, sy1 + 44));
-      }
+    // Spawn rich SKY COINS ONLY while you are holding the Flying Glider!
+    if (sonic.form === "glider" && sonic.gliderTimer > 0) {
+      spawnSkyCoins(startX);
     }
 
     return startX + chunkWidth + 55 + Math.random() * 65;
@@ -2209,6 +2223,7 @@
         sonic.gliderTimer = 0;
         sonic.form = "normal";
         sonic.planePitch = 0;
+        clearSkyCoins();
         spawnParticles(sonic.x, sonic.y - 52, "#facc15", 16, 1.0);
         addPopup(sonic.x, sonic.y - 72, "🪁 GLIDER DONE!", "#bae6fd");
       }
@@ -2416,6 +2431,8 @@
           sonic.vy = -140;
           if (sonic.y > 235) sonic.y = 210;
           skyObstacleTimer = 1.1;
+          spawnSkyCoins(sonic.x + 170);
+          spawnSkyCoins(sonic.x + 540);
           AudioEngine.planeTransform();
           spawnParticles(pu.x, py, "#38bdf8", 22, 1.2);
           spawnParticles(pu.x, py, "#fde047", 14, 1.0);
@@ -2466,6 +2483,7 @@
             sonic.gliderTimer = 0;
             sonic.form = "normal";
             sonic.planePitch = 0;
+            clearSkyCoins();
           }
           handlePlayerHit("A sky obstacle hit you while flying!", true);
         }
