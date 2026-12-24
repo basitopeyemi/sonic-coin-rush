@@ -89,7 +89,6 @@
   const touchPowerBtn = document.getElementById("touchPowerBtn");
   const formNormalBtn = document.getElementById("formNormalBtn");
   const formBikeBtn = document.getElementById("formBikeBtn");
-  const formPlaneBtn = document.getElementById("formPlaneBtn");
 
   // Zones (change sky & vibe as player progresses!)
   const ZONES = [
@@ -778,7 +777,8 @@
     revivesLeft: 0,
     hp: 5,
     maxHp: 5,
-    form: "normal", // normal | bike | plane
+    form: "normal", // normal | bike | glider
+    gliderTimer: 0,
     planePitch: 0,
     koTimer: 0,
     koAnim: { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 },
@@ -842,6 +842,8 @@
   let springs = [];
   let boostPads = [];
   let powerups = [];
+  let skyObstacles = [];
+  let skyObstacleTimer = 0;
   let eggBombs = [];
   let eggShots = [];
   let particles = [];
@@ -896,6 +898,7 @@
     sonic.maxHp = 5;
     sonic.hp = sonic.maxHp;
     sonic.form = "normal";
+    sonic.gliderTimer = 0;
     sonic.planePitch = 0;
     sonic.koTimer = 0;
     sonic.koAnim = { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 };
@@ -939,6 +942,8 @@
     springs = [];
     boostPads = [];
     powerups = [];
+    skyObstacles = [];
+    skyObstacleTimer = 0.8;
     eggBombs = [];
     eggShots = [];
     particles = [];
@@ -949,6 +954,14 @@
       coinItems.push(makeCoin(420 + i * 44, GROUND_Y - 34));
       coinItems.push(makeCoin(440 + i * 48, 155 - Math.sin((i / 5) * Math.PI) * 40));
     }
+    // Welcoming Flying Glider ahead on the track so you can grab it and fly right away!
+    powerups.push({
+      type: "glider",
+      x: 900,
+      y: GROUND_Y - 56,
+      collected: false,
+      bob: 0,
+    });
     nextSpawnX = 760;
     updateHud();
   }
@@ -980,8 +993,12 @@
   }
 
   function setForm(newForm) {
+    if (newForm !== "normal" && newForm !== "bike") return;
     if (sonic.form === newForm) return;
     AudioEngine.init();
+    if (sonic.form === "glider") {
+      sonic.gliderTimer = 0;
+    }
     sonic.form = newForm;
     sonic.rolling = false;
 
@@ -994,15 +1011,6 @@
       pushEggman(-45);
       addPopup(sonic.x, sonic.y - 74, "🏍️ TURBO BIKE MODE!", "#fdba74");
       if (mode === "playing") eggmanSay("A SUPERBIKE?! NO FAIR!", 1.8);
-    } else if (newForm === "plane") {
-      AudioEngine.planeTransform();
-      sonic.grounded = false;
-      sonic.vy = -120;
-      if (sonic.y > 240) sonic.y = 215;
-      spawnParticles(sonic.x, sonic.y - 20, "#38bdf8", 22, 1.2);
-      spawnParticles(sonic.x, sonic.y - 20, "#ffffff", 12, 0.9);
-      addPopup(sonic.x, sonic.y - 64, "✈️ AEROPLANE MODE! GRAB SKY COINS!", "#7dd3fc");
-      if (mode === "playing") eggmanSay("HEY! GET BACK DOWN HERE!", 1.8);
     } else {
       AudioEngine.coin();
       spawnParticles(sonic.x, sonic.y - 24, ch.trail, 14, 0.9);
@@ -1013,7 +1021,7 @@
 
   function doJump() {
     if (mode !== "playing" || countdownTimer > 0 || sonic.koTimer > 0) return;
-    if (sonic.form === "plane") {
+    if (sonic.form === "glider") {
       sonic.vy = -260;
       return;
     }
@@ -1253,7 +1261,19 @@
       chunkWidth = 430;
     }
 
-    // Spawn rich SKY COINS high in the clouds for Aeroplane Mode & high flyers!
+    // Spawn collectible Flying Glider pickup along the track so you can grab it to fly!
+    const hasGliderAhead = powerups.some((p) => !p.collected && p.type === "glider" && p.x > sonic.x);
+    if (sonic.gliderTimer <= 0 && !hasGliderAhead && Math.random() < 0.42) {
+      powerups.push({
+        type: "glider",
+        x: startX + 180,
+        y: GROUND_Y - 58,
+        collected: false,
+        bob: 0,
+      });
+    }
+
+    // Spawn rich SKY COINS high in the clouds for Flying Glider mode!
     const skyRoll = Math.random();
     if (skyRoll < 0.42) {
       // Wavy sky coin highway across the clouds
@@ -1648,7 +1668,6 @@
     // Highlight active transformation button
     formNormalBtn.classList.toggle("active", sonic.form === "normal");
     formBikeBtn.classList.toggle("active", sonic.form === "bike");
-    formPlaneBtn.classList.toggle("active", sonic.form === "plane");
     bankTopCountEl.textContent = shopData.bankCoins.toLocaleString();
     shopBankCountEl.textContent = shopData.bankCoins.toLocaleString();
     activeRunnerTagEl.textContent = `Runner: ${ch.icon} ${ch.name} · ${ch.powerName}`;
@@ -1696,7 +1715,11 @@
       dangerBannerEl.classList.add("hidden");
     }
 
-    if (sonic.magnetTimer > 0) {
+    if (sonic.gliderTimer > 0) {
+      powerupBarEl.classList.remove("hidden");
+      powerupLabelEl.textContent = "🪁 FLYING GLIDER";
+      powerupFillEl.style.width = `${Math.min(100, (sonic.gliderTimer / 10) * 100)}%`;
+    } else if (sonic.magnetTimer > 0) {
       const maxMag = 8 + shopData.upgrades.magnet * 3;
       powerupBarEl.classList.remove("hidden");
       powerupLabelEl.textContent = "🧲 MAGNET";
@@ -2133,31 +2156,61 @@
           sonic.homingState = null;
         }
       }
-    } else if (sonic.form === "plane") {
-      // Smooth Aeroplane sky-flight physics!
+    } else if (sonic.form === "glider") {
+      // Holding the Flying Glider — smooth sky-flight physics!
+      sonic.gliderTimer -= dt;
       let targetVy = 0;
-      if (keys.up) targetVy = -280;
-      else if (keys.down) targetVy = 280;
-      else targetVy = Math.sin(worldTime * 3.5) * 28; // gentle cruise hover
+      if (keys.up) targetVy = -275;
+      else if (keys.down) targetVy = 275;
+      else targetVy = Math.sin(worldTime * 3.5) * 26;
       sonic.vy += (targetVy - sonic.vy) * Math.min(1, dt * 8);
       sonic.y += sonic.vy * dt;
-      sonic.y = Math.max(70, Math.min(GROUND_Y - 18, sonic.y));
+      sonic.y = Math.max(88, Math.min(GROUND_Y - 14, sonic.y));
       sonic.grounded = false;
       sonic.rolling = false;
-      sonic.planePitch += ((sonic.vy / 700) - sonic.planePitch) * Math.min(1, dt * 10);
+      sonic.planePitch += ((sonic.vy / 720) - sonic.planePitch) * Math.min(1, dt * 10);
 
-      // Jet afterburner & wingtip contrail particles!
-      if (Math.random() < 0.75) {
+      // Glider wingtip sky trail particles!
+      if (Math.random() < 0.7) {
         particles.push({
-          x: sonic.x - 32,
-          y: sonic.y - 16 + (Math.random() - 0.5) * 6,
-          vx: -190 - Math.random() * 70,
-          vy: (Math.random() - 0.5) * 25,
-          r: 3.5 + Math.random() * 3.5,
-          color: Math.random() < 0.5 ? "#38bdf8" : "#fde047",
+          x: sonic.x - 28,
+          y: sonic.y - 54 + (Math.random() - 0.5) * 8,
+          vx: -170 - Math.random() * 60,
+          vy: (Math.random() - 0.5) * 20,
+          r: 3 + Math.random() * 2.5,
+          color: Math.random() < 0.5 ? "#7dd3fc" : "#fef08a",
           life: 0.24,
           maxLife: 0.24,
         });
+      }
+
+      // Spawn SKY OBSTACLES right in front of you while flying!
+      skyObstacleTimer -= dt;
+      if (skyObstacleTimer <= 0) {
+        skyObstacleTimer = 1.25 + Math.random() * 0.65;
+        const types = ["mine", "sawdrone", "gate"];
+        const kind = types[Math.floor(Math.random() * types.length)];
+        // Aim obstacle near the player's sky flight band so you actively dodge up/down!
+        const targetBandY = Math.max(96, Math.min(275, sonic.y - 26 + (Math.random() - 0.5) * 95));
+        skyObstacles.push({
+          type: kind,
+          x: W + 60,
+          y: targetBandY,
+          baseY: targetBandY,
+          w: kind === "gate" ? 20 : 38,
+          h: kind === "gate" ? 76 : 38,
+          speedExtra: kind === "sawdrone" ? 105 : 20,
+          anim: Math.random() * 6,
+          passed: false,
+        });
+      }
+
+      if (sonic.gliderTimer <= 0) {
+        sonic.gliderTimer = 0;
+        sonic.form = "normal";
+        sonic.planePitch = 0;
+        spawnParticles(sonic.x, sonic.y - 52, "#facc15", 16, 1.0);
+        addPopup(sonic.x, sonic.y - 72, "🪁 GLIDER DONE!", "#bae6fd");
       }
     } else {
       sonic.vy += getGravity() * dt;
@@ -2165,12 +2218,12 @@
       sonic.grounded = false;
     }
 
-    // Check platform landings (one-way from above — skipped in Aeroplane mode!)
+    // Check platform landings (one-way from above — skipped while flying with Glider!)
     for (const p of platforms) {
       p.x -= dx;
       const sonicHalf = 16;
       if (
-        sonic.form !== "plane" &&
+        sonic.form !== "glider" &&
         !sonic.homingState &&
         sonic.vy >= 0 &&
         prevY <= p.y + 8 &&
@@ -2187,7 +2240,7 @@
     }
 
     // Ground landing
-    if (sonic.form !== "plane" && !sonic.homingState && sonic.y >= GROUND_Y) {
+    if (sonic.form !== "glider" && !sonic.homingState && sonic.y >= GROUND_Y) {
       sonic.y = GROUND_Y;
       sonic.vy = 0;
       sonic.grounded = true;
@@ -2347,24 +2400,80 @@
       }
     }
 
-    // Power-ups
+    // Power-ups (Magnet, Shield, and Collectible Flying Glider!)
     for (const pu of powerups) {
       pu.x -= dx;
       pu.bob += dt * 4;
       if (pu.collected) continue;
       const py = pu.y + Math.sin(pu.bob) * 7;
-      if (Math.hypot(pu.x - sonic.x, py - (sonic.y - 26)) < 38) {
+      if (Math.hypot(pu.x - sonic.x, py - (sonic.y - 26)) < 42) {
         pu.collected = true;
-        AudioEngine.powerup();
-        if (pu.type === "magnet") {
+        if (pu.type === "glider") {
+          sonic.form = "glider";
+          sonic.gliderTimer = 10.0;
+          sonic.rolling = false;
+          sonic.grounded = false;
+          sonic.vy = -140;
+          if (sonic.y > 235) sonic.y = 210;
+          skyObstacleTimer = 1.1;
+          AudioEngine.planeTransform();
+          spawnParticles(pu.x, py, "#38bdf8", 22, 1.2);
+          spawnParticles(pu.x, py, "#fde047", 14, 1.0);
+          addPopup(sonic.x, sonic.y - 68, "🪁 FLYING GLIDER! DODGE SKY OBSTACLES!", "#7dd3fc");
+          eggmanSay("HEY! COME BACK DOWN HERE!", 1.8);
+        } else if (pu.type === "magnet") {
+          AudioEngine.powerup();
           sonic.magnetTimer = 8.0 + shopData.upgrades.magnet * 3;
           addPopup(pu.x, py - 24, "COIN MAGNET!", "#facc15");
           spawnParticles(pu.x, py, "#facc15", 16, 1.0);
         } else {
+          AudioEngine.powerup();
           sonic.shield = true;
           addPopup(pu.x, py - 24, "SHIELD!", "#38bdf8");
           spawnParticles(pu.x, py, "#38bdf8", 16, 1.0);
         }
+      }
+    }
+
+    // Update Sky Obstacles (Spiky Sky Mines, Electric Gates, Flying Saw-Drones in front of you!)
+    for (let i = skyObstacles.length - 1; i >= 0; i--) {
+      const ob = skyObstacles[i];
+      ob.x -= (dx + ob.speedExtra * dt) * enemyTimeScale;
+      ob.anim += dt * 7 * enemyTimeScale;
+      if (ob.type === "mine") {
+        ob.y = ob.baseY + Math.sin(ob.anim * 0.8) * 14;
+      }
+
+      if (!ob.passed && ob.x < sonic.x - 36) {
+        ob.passed = true;
+        if (sonic.form === "glider") {
+          score += 45;
+        }
+      }
+
+      const ox = ob.x - ob.w / 2;
+      const oy = ob.y - ob.h / 2;
+      if (rectsOverlap(sx, sy - (sonic.form === "glider" ? 18 : 0), hitW, hitH + (sonic.form === "glider" ? 16 : 0), ox, oy, ob.w, ob.h)) {
+        skyObstacles.splice(i, 1);
+        if (superActive) {
+          score += 120;
+          AudioEngine.enemyPop();
+          spawnParticles(ob.x, ob.y, ch.trail, 16, 1.1);
+          addPopup(ob.x, ob.y - 20, "SKY SMASH! +120", ch.trail);
+        } else {
+          spawnParticles(ob.x, ob.y, "#f97316", 20, 1.2);
+          if (sonic.form === "glider" && !sonic.shield) {
+            sonic.gliderTimer = 0;
+            sonic.form = "normal";
+            sonic.planePitch = 0;
+          }
+          handlePlayerHit("A sky obstacle hit you while flying!", true);
+        }
+        continue;
+      }
+
+      if (ob.x < -90) {
+        skyObstacles.splice(i, 1);
       }
     }
 
@@ -2381,7 +2490,7 @@
       const ey = en.type === "buzzbot" ? en.y - en.h / 2 : en.y - en.h;
 
       if (rectsOverlap(sx, sy, hitW, hitH, ex, ey, en.w, en.h)) {
-        const attacking = sonicBall || boostTimer > 0 || superActive || sonic.form === "bike" || sonic.form === "plane";
+        const attacking = sonicBall || boostTimer > 0 || superActive || sonic.form === "bike";
         if (attacking) {
           en.alive = false;
           const isHeavy = ch.id === "knuckles" || sonic.form === "bike";
@@ -2398,7 +2507,7 @@
           saveShopData();
           pushEggman(isHeavy ? -44 : -24);
           if (Math.random() < 0.65) eggmanSay("HEY! MY ROBOTS!");
-          if (!sonic.grounded && !sonic.rolling && !superActive && sonic.form !== "plane") {
+          if (!sonic.grounded && !sonic.rolling && !superActive && sonic.form !== "glider") {
             sonic.vy = -560;
             sonic.jumpsLeft = Math.max(1, sonic.jumpsLeft);
           }
@@ -2522,8 +2631,8 @@
       if (eggman.plasmaDelay <= 0) {
         eggman.plasmaQueue -= 1;
         eggman.plasmaDelay = 0.36;
-        const shotY = sonic.form === "plane"
-          ? Math.max(72, Math.min(GROUND_Y - 26, sonic.y - 18 + (Math.random() - 0.5) * 44))
+        const shotY = sonic.form === "glider"
+          ? Math.max(82, Math.min(GROUND_Y - 26, sonic.y - 24 + (Math.random() - 0.5) * 44))
           : (eggman.plasmaQueue % 2 === 0 ? GROUND_Y - 26 : GROUND_Y - 78);
         eggShots.push({
           x: eggman.x + 36,
@@ -2598,16 +2707,16 @@
           eggmanSay("CATCH THIS BOMB!", 1.8);
           spawnParticles(eggman.x + 30, eggman.y - 6, "#fb923c", 8, 0.7);
         } else {
-          // Attack 4: Charge up the Egg Laser! (aims in the sky if Sonic is in Aeroplane mode!)
+          // Attack 4: Charge up the Egg Laser! (aims in the sky if holding Flying Glider!)
           const lowBeam = Math.random() < 0.62;
           eggman.laserState = "charging";
           eggman.laserTimer = 1.25;
-          eggman.laserY = sonic.form === "plane"
-            ? Math.max(76, Math.min(GROUND_Y - 30, sonic.y - 18))
+          eggman.laserY = sonic.form === "glider"
+            ? Math.max(86, Math.min(GROUND_Y - 30, sonic.y - 24))
             : (lowBeam ? GROUND_Y - 22 : GROUND_Y - 78);
           eggman.laserHitPlayer = false;
           AudioEngine.laserCharge();
-          eggmanSay(sonic.form === "plane" ? "SKY LASER! DODGE!" : (lowBeam ? "LASER LOW! JUMP!" : "LASER HIGH! DUCK!"), 1.5);
+          eggmanSay(sonic.form === "glider" ? "SKY LASER! DODGE!" : (lowBeam ? "LASER LOW! JUMP!" : "LASER HIGH! DUCK!"), 1.5);
         }
       }
     } else if (eggman.laserState === "charging") {
@@ -3111,7 +3220,54 @@
       ctx.save();
       ctx.translate(pu.x, py);
 
-      // Glowing bubble
+      if (pu.type === "glider") {
+        // Glowing collectible Flying Glider Wing with hanging handlebar!
+        const pulse = 28 + Math.sin(worldTime * 8) * 3;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glider swept wing
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.moveTo(-24, -4);
+        ctx.lineTo(0, -18);
+        ctx.lineTo(24, -4);
+        ctx.lineTo(8, -1);
+        ctx.lineTo(-8, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.moveTo(-14, -5);
+        ctx.lineTo(0, -13);
+        ctx.lineTo(14, -5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Hanging grab handlebar!
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, -3);
+        ctx.lineTo(-8, 12);
+        ctx.lineTo(8, 12);
+        ctx.lineTo(10, -3);
+        ctx.stroke();
+
+        ctx.font = "900 10px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText("HOLD TO FLY!", 0, -24);
+        ctx.restore();
+        continue;
+      }
+
+      // Glowing bubble (Magnet / Shield)
       const color = pu.type === "magnet" ? "#facc15" : "#38bdf8";
       ctx.fillStyle = pu.type === "magnet" ? "rgba(250, 204, 21, 0.25)" : "rgba(56, 189, 248, 0.25)";
       ctx.strokeStyle = color;
@@ -3126,6 +3282,71 @@
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff";
       ctx.fillText(pu.type === "magnet" ? "🧲" : "🛡", 0, 1);
+
+      ctx.restore();
+    }
+  }
+
+  function drawSkyObstacles() {
+    for (const ob of skyObstacles) {
+      ctx.save();
+      ctx.translate(ob.x, ob.y);
+
+      if (ob.type === "mine") {
+        // Floating Spiky Egg Sky Mine!
+        ctx.rotate(ob.anim * 0.4);
+        ctx.fillStyle = "#94a3b8";
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a - 0.16) * 14, Math.sin(a - 0.16) * 14);
+          ctx.lineTo(Math.cos(a) * 24, Math.sin(a) * 24);
+          ctx.lineTo(Math.cos(a + 0.16) * 14, Math.sin(a + 0.16) * 14);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+        const blink = Math.sin(worldTime * 18) > 0;
+        ctx.fillStyle = blink ? "#ef4444" : "#991b1b";
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ob.type === "sawdrone") {
+        // Flying Spinning Saw-Drone!
+        ctx.save();
+        ctx.rotate(-worldTime * 18);
+        ctx.fillStyle = "#e2e8f0";
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 13, Math.sin(a) * 13);
+          ctx.lineTo(Math.cos(a + 0.25) * 23, Math.sin(a + 0.25) * 23);
+          ctx.lineTo(Math.cos(a + 0.5) * 13, Math.sin(a + 0.5) * 13);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(-3, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Vertical Crackling Electric Sky Barrier!
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(-10, -ob.h / 2, 20, 11);
+        ctx.fillRect(-10, ob.h / 2 - 11, 20, 11);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(-5, -ob.h / 2 + 3, 10, 5);
+        ctx.fillRect(-5, ob.h / 2 - 8, 10, 5);
+        drawJaggedBolt(0, -ob.h / 2 + 11, 0, ob.h / 2 - 11, "#facc15", 3.5);
+      }
 
       ctx.restore();
     }
@@ -3310,105 +3531,180 @@
       ctx.fill();
     }
 
-    if (sonic.form === "plane") {
-      // ==================== AEROPLANE FORM ====================
-      ctx.translate(x, y - 18);
-      ctx.rotate(sonic.planePitch);
+    if (sonic.form === "glider") {
+      // ==================== HERO HOLDING & FLYING UNDER A HANG GLIDER ====================
+      ctx.translate(x, y - 24);
+      ctx.rotate(sonic.planePitch * 0.7);
 
-      // Blazing jet afterburner flame
-      const jetLen = 20 + Math.sin(worldTime * 45) * 8;
-      ctx.fillStyle = "#f97316";
+      // 1. SUPERSONIC HANG GLIDER / FLYING WING ABOVE THE HERO!
+      // Glowing mini twin turbo jet streams on wing
+      const jetLen = 14 + Math.sin(worldTime * 44) * 6;
+      ctx.fillStyle = "#38bdf8";
       ctx.beginPath();
-      ctx.moveTo(-30, -2);
-      ctx.lineTo(-30 - jetLen, 4);
-      ctx.lineTo(-30, 10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#fef08a";
-      ctx.beginPath();
-      ctx.moveTo(-30, 1);
-      ctx.lineTo(-30 - jetLen * 0.6, 4);
-      ctx.lineTo(-30, 7);
+      ctx.moveTo(-26, -34);
+      ctx.lineTo(-26 - jetLen, -32);
+      ctx.lineTo(-26, -29);
       ctx.closePath();
       ctx.fill();
 
-      // Rear tail fin (classic red with golden lightning bolt!)
+      // Wide swept red-gold-white Hang Glider Wing
       ctx.fillStyle = "#dc2626";
       ctx.beginPath();
-      ctx.moveTo(-26, -2);
-      ctx.lineTo(-36, -24);
-      ctx.lineTo(-16, -22);
-      ctx.lineTo(-10, -2);
+      ctx.moveTo(-36, -32);
+      ctx.lineTo(4, -50);
+      ctx.lineTo(38, -32);
+      ctx.lineTo(14, -27);
+      ctx.lineTo(-16, -27);
       ctx.closePath();
       ctx.fill();
 
-      // Upper wing
+      // Gold & white speed stripes on wing
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(-22, -33);
+      ctx.lineTo(4, -44);
+      ctx.lineTo(24, -33);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-14, -34, 34, 3);
+
+      // Spinning front nose mini-propeller on the glider!
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 2.5;
+      const pH = 9 + Math.sin(worldTime * 60) * 4;
+      ctx.beginPath();
+      ctx.moveTo(39, -32 - pH);
+      ctx.lineTo(39, -32 + pH);
+      ctx.stroke();
+
+      // Chrome hanging harness bars & handlebar the hero holds onto!
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-8, -29);
+      ctx.lineTo(-4, -14);
+      ctx.lineTo(12, -14);
+      ctx.lineTo(14, -29);
+      ctx.stroke();
+
+      // 2. FULL HERO HANGING ONTO THE GLIDER HANDLEBAR WITH BOTH HANDS!
+      // Tails' twin tails streaming in the wind
+      if (ch.id === "tails") {
+        for (let t = 0; t < 2; t++) {
+          const wag = Math.sin(worldTime * 20 + t * Math.PI) * 0.25;
+          ctx.save();
+          ctx.translate(-8, 10);
+          ctx.rotate(-0.2 + t * 0.35 + wag);
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.ellipse(-13, 0, 14, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(-22, 0, 6, 4.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Legs & sneakers trailing back in the sky breeze!
+      const kick = Math.sin(worldTime * 12) * 4;
+      ctx.strokeStyle = ch.primary;
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-4, 12);
+      ctx.lineTo(-16, 20 + kick);
+      ctx.moveTo(0, 12);
+      ctx.lineTo(-12, 24 - kick);
+      ctx.stroke();
+      drawShoe(-18, 22 + kick, ch.shoe);
+      drawShoe(-13, 26 - kick, ch.shoe);
+
+      // Hero torso hanging underneath
       ctx.fillStyle = ch.primary;
       ctx.beginPath();
-      ctx.moveTo(-12, -4);
-      ctx.lineTo(-22, -20);
+      ctx.ellipse(-1, 5, 10, 12, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      if (ch.id === "amy") {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.moveTo(-9, 1);
+        ctx.lineTo(7, 1);
+        ctx.lineTo(9, 16);
+        ctx.lineTo(-12, 16);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = ch.belly;
+        ctx.beginPath();
+        ctx.ellipse(2, 5, 5.5, 7.5, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // BOTH ARMS REACHING UP HOLDING ONTO THE HANDLEBAR + WHITE GLOVES!
+      ctx.strokeStyle = ch.id === "sonic" || ch.id === "supersonic" || ch.id === "amy" ? "#fed7aa" : ch.primary;
+      ctx.lineWidth = 4.6;
+      ctx.beginPath();
+      ctx.moveTo(-2, -1);
+      ctx.lineTo(-2, -14);
+      ctx.moveTo(4, -1);
       ctx.lineTo(10, -14);
-      ctx.lineTo(14, -4);
-      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = ch.id === "metalsonic" ? "#94a3b8" : "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-2, -14, 4.5, 0, Math.PI * 2);
+      ctx.arc(10, -14, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Main sleek Aeroplane fuselage!
+      // Hero quills/hair & head looking forward!
+      ctx.fillStyle = ch.primary;
+      if (ch.id === "knuckles") {
+        ctx.beginPath();
+        ctx.ellipse(-8, -5, 8.5, 11, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch.id !== "tails") {
+        ctx.beginPath();
+        ctx.moveTo(2, -16); ctx.lineTo(-24, -19); ctx.lineTo(-5, -6); ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-2, -9); ctx.lineTo(-25, -8); ctx.lineTo(-5, -1); ctx.closePath();
+        ctx.fill();
+      }
+
       ctx.fillStyle = ch.head;
       ctx.beginPath();
-      ctx.moveTo(-30, 4);
-      ctx.quadraticCurveTo(-10, -14, 24, -4);
-      ctx.lineTo(38, 4);
-      ctx.lineTo(24, 12);
-      ctx.quadraticCurveTo(-10, 16, -30, 10);
-      ctx.closePath();
+      ctx.arc(5, -7, 11.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // White racing stripe along body
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(-22, 3, 46, 4);
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(-18, 5, 36, 2);
-
-      // Lower wing (swept forward)
-      ctx.fillStyle = "#dc2626";
+      // Eyes & muzzle
+      if (ch.id === "metalsonic") {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(10, -9, 6.5, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.ellipse(12, -9, 3.2, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(10, -9, 5.8, 7.2, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ch.eye;
+        ctx.beginPath();
+        ctx.ellipse(12, -9, 2.6, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = ch.muzzle;
       ctx.beginPath();
-      ctx.moveTo(-8, 7);
-      ctx.lineTo(-18, 22);
-      ctx.lineTo(12, 16);
-      ctx.lineTo(16, 7);
-      ctx.closePath();
+      ctx.ellipse(12, -2, 7.2, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      // Glass cockpit canopy with hero eyes peeking out!
-      ctx.fillStyle = "#7dd3fc";
+      ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.ellipse(6, -7, 13, 7, 0.1, Math.PI, 0);
-      ctx.fill();
-      ctx.strokeStyle = "#e0f2fe";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Hero eye inside cockpit
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.ellipse(10, -8, 3.5, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = ch.eye;
-      ctx.beginPath();
-      ctx.arc(11, -8, 2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Spinning nose propeller blur!
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-      ctx.lineWidth = 3;
-      const propH = 14 + Math.sin(worldTime * 60) * 5;
-      ctx.beginPath();
-      ctx.moveTo(39, 4 - propH);
-      ctx.lineTo(39, 4 + propH);
-      ctx.stroke();
-      ctx.fillStyle = "#facc15";
-      ctx.beginPath();
-      ctx.arc(38, 4, 3.5, 0, Math.PI * 2);
+      ctx.arc(18, -4, 2.4, 0, Math.PI * 2);
       ctx.fill();
     } else if (sonic.form === "bike") {
       // ==================== HERO RIDING ON TOP OF A REAL MOTORCYCLE ====================
@@ -4190,7 +4486,11 @@
     }
 
     // Magnet aura ring
-    if (sonic.magnetTimer > 0) {
+    if (sonic.gliderTimer > 0) {
+      powerupBarEl.classList.remove("hidden");
+      powerupLabelEl.textContent = "🪁 FLYING GLIDER";
+      powerupFillEl.style.width = `${Math.min(100, (sonic.gliderTimer / 10) * 100)}%`;
+    } else if (sonic.magnetTimer > 0) {
       ctx.save();
       const mr = 42 + Math.sin(worldTime * 10) * 4;
       ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
@@ -4980,6 +5280,7 @@
     }
 
     drawPowerups();
+    drawSkyObstacles();
     drawEnemies();
     drawStartLine();
     if (!eggmanBlastOff.active) drawEggman();
@@ -5284,10 +5585,6 @@
       setForm("bike");
       return;
     }
-    if (e.code === "Digit3") {
-      setForm("plane");
-      return;
-    }
 
     if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
       keys.up = true;
@@ -5404,10 +5701,6 @@
   formBikeBtn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     setForm("bike");
-  });
-  formPlaneBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    setForm("plane");
   });
 
   // Main animation loop
