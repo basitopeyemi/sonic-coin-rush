@@ -1123,3 +1123,188 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+/* Mobile PWA & Touch Enhancements */
+button,
+.icon-btn,
+.action-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.install-btn {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #6ee7b7;
+  color: #ffffff;
+}
+
+.install-btn:hover {
+  background: linear-gradient(135deg, #34d399, #10b981);
+}
+
+@media (max-width: 720px) {
+  body {
+    padding: max(6px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom));
+    align-items: flex-start;
+  }
+
+  .game-shell {
+    gap: 6px;
+  }
+
+  .top-bar {
+    padding: 6px 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+    border-radius: 12px;
+  }
+
+  .brand-badge {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+
+  .top-controls {
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .icon-btn {
+    padding: 6px 9px;
+    font-size: 0.78rem;
+  }
+
+  .bank-badge {
+    padding: 4px 8px;
+    font-size: 0.8rem;
+  }
+
+  .hud {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
+  .hud-left,
+  .hud-right {
+    gap: 4px;
+  }
+
+  .stat-pill {
+    padding: 3px 6px;
+    gap: 4px;
+    border-radius: 8px;
+  }
+
+  .stat-pill .label {
+    font-size: 0.5rem;
+  }
+
+  .stat-pill .value {
+    font-size: 0.82rem;
+  }
+
+  .coin-icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .zone-pill,
+  .hero-hp-meter,
+  .super-meter,
+  .powerup-bar,
+  .goal-meter {
+    padding: 3px 6px;
+    font-size: 0.6rem;
+    gap: 4px;
+  }
+
+  .bar-track,
+  .super-track,
+  .goal-track {
+    width: 48px;
+    height: 6px;
+  }
+
+  .bottom-bar {
+    width: 100%;
+  }
+
+  .touch-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .action-btn {
+    padding: 13px 10px;
+    font-size: 0.9rem;
+    border-radius: 12px;
+    width: 100%;
+  }
+
+  .power-btn {
+    grid-column: span 2;
+  }
+
+  .controls-grid {
+    display: none;
+  }
+
+  .shop-card {
+    height: 96%;
+    max-height: 96%;
+    padding: 10px 12px;
+  }
+
+  .shop-tabs {
+    flex-wrap: wrap;
+  }
+
+  .shop-tab {
+    font-size: 0.76rem;
+    padding: 7px 8px;
+  }
+
+  .shop-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  body {
+    padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+    align-items: center;
+  }
+
+  .game-shell {
+    gap: 4px;
+    max-width: 96vw;
+  }
+
+  .top-bar {
+    padding: 4px 10px;
+  }
+
+  .stage-wrap {
+    max-height: 70vh;
+    width: auto;
+    margin: 0 auto;
+  }
+
+  .touch-controls {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .action-btn {
+    padding: 7px 12px;
+    font-size: 0.78rem;
+  }
+}
