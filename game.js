@@ -88,7 +88,7 @@
   const touchRollBtn = document.getElementById("touchRollBtn");
   const touchPowerBtn = document.getElementById("touchPowerBtn");
   const formNormalBtn = document.getElementById("formNormalBtn");
-  const formWolfBtn = document.getElementById("formWolfBtn");
+  const formBikeBtn = document.getElementById("formBikeBtn");
   const formPlaneBtn = document.getElementById("formPlaneBtn");
 
   // Zones (change sky & vibe as player progresses!)
@@ -289,10 +289,10 @@
         this.tone(440, 440, 0.12, "square", 0.09);
       }
     },
-    wolfHowl() {
-      this.tone(240, 560, 0.28, "sawtooth", 0.09, 0);
-      this.tone(560, 460, 0.34, "triangle", 0.12, 0.26);
-      this.tone(180, 320, 0.24, "sine", 0.09, 0.05);
+    bikeRev() {
+      this.tone(110, 290, 0.22, "sawtooth", 0.11, 0);
+      this.tone(160, 420, 0.28, "sawtooth", 0.1, 0.14);
+      this.tone(90, 180, 0.24, "square", 0.06, 0.04);
     },
     planeTransform() {
       this.tone(220, 980, 0.32, "sawtooth", 0.08, 0);
@@ -778,7 +778,7 @@
     revivesLeft: 0,
     hp: 5,
     maxHp: 5,
-    form: "normal", // normal | wolf | plane
+    form: "normal", // normal | bike | plane
     planePitch: 0,
     koTimer: 0,
     koAnim: { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 },
@@ -986,14 +986,14 @@
     sonic.rolling = false;
 
     const ch = getActiveChar();
-    if (newForm === "wolf") {
-      AudioEngine.wolfHowl();
+    if (newForm === "bike") {
+      AudioEngine.bikeRev();
       triggerShake(6, 0.2);
-      spawnParticles(sonic.x, sonic.y - 28, "#818cf8", 22, 1.2);
-      spawnParticles(sonic.x, sonic.y - 28, "#fde047", 12, 0.9);
-      pushEggman(-38);
-      addPopup(sonic.x, sonic.y - 74, "🐺 AWOOOOO! WOLF MODE!", "#c4b5fd");
-      if (mode === "playing") eggmanSay("A GIANT WOLF?! YIKES!", 1.8);
+      spawnParticles(sonic.x - 12, sonic.y - 14, "#f97316", 22, 1.2);
+      spawnParticles(sonic.x - 12, sonic.y - 14, "#fde047", 12, 0.9);
+      pushEggman(-45);
+      addPopup(sonic.x, sonic.y - 74, "🏍️ TURBO BIKE MODE!", "#fdba74");
+      if (mode === "playing") eggmanSay("A SUPERBIKE?! NO FAIR!", 1.8);
     } else if (newForm === "plane") {
       AudioEngine.planeTransform();
       sonic.grounded = false;
@@ -1018,8 +1018,8 @@
       return;
     }
     const ch = getActiveChar();
-    const wolfBoost = sonic.form === "wolf" ? 95 : 0;
-    const jumpBoost = (shopData.upgrades.jumpBoots || 0) * 38 + wolfBoost;
+    const bikeBoost = sonic.form === "bike" ? 75 : 0;
+    const jumpBoost = (shopData.upgrades.jumpBoots || 0) * 38 + bikeBoost;
     const freeFly = sonic.superTimer > 0 && (ch.id === "tails" || ch.id === "supersonic" || ch.id === "silver" || ch.id === "hypershadow");
     if (sonic.grounded) {
       sonic.vy = (ch.id === "tails" || ch.id === "silver" ? -720 : -760) - jumpBoost;
@@ -1027,12 +1027,12 @@
       sonic.jumpsLeft = getMaxJumps() - 1;
       sonic.rolling = false;
       AudioEngine.jump(false);
-      spawnParticles(sonic.x, sonic.y, sonic.form === "wolf" ? "#a78bfa" : ch.trail, 8, 0.7);
+      spawnParticles(sonic.x, sonic.y, sonic.form === "bike" ? "#f97316" : ch.trail, 8, 0.7);
     } else if (freeFly || sonic.jumpsLeft > 0) {
       sonic.vy = (freeFly ? -520 : (ch.id === "tails" || ch.id === "silver" ? -640 : -680)) - jumpBoost * 0.55;
       if (!freeFly) sonic.jumpsLeft -= 1;
       AudioEngine.jump(true);
-      spawnParticles(sonic.x, sonic.y - 20, sonic.form === "wolf" ? "#a78bfa" : ch.trail, 12, 0.9);
+      spawnParticles(sonic.x, sonic.y - 20, sonic.form === "bike" ? "#f97316" : ch.trail, 12, 0.9);
       if (!freeFly && ch.id === "tails" && sonic.jumpsLeft === 0) {
         addPopup(sonic.x, sonic.y - 60, "TAIL FLY!", "#fde047");
       }
@@ -1647,7 +1647,7 @@
 
     // Highlight active transformation button
     formNormalBtn.classList.toggle("active", sonic.form === "normal");
-    formWolfBtn.classList.toggle("active", sonic.form === "wolf");
+    formBikeBtn.classList.toggle("active", sonic.form === "bike");
     formPlaneBtn.classList.toggle("active", sonic.form === "plane");
     bankTopCountEl.textContent = shopData.bankCoins.toLocaleString();
     shopBankCountEl.textContent = shopData.bankCoins.toLocaleString();
@@ -1817,8 +1817,8 @@
     const isChaosControl = superActive && (ch.id === "shadow" || ch.id === "hypershadow");
     const enemyTimeScale = isChaosControl ? 0.22 : 1;
 
-    // Speed starts slow and ramps up very gently with distance (+ speed upgrades)
-    const speedBonus = getSpeedBonus();
+    // Speed starts slow and ramps up very gently with distance (+ speed upgrades + Bike Turbo!)
+    const speedBonus = getSpeedBonus() + (sonic.form === "bike" ? 85 : 0);
     baseSpeed = Math.min(520 + speedBonus, 200 + speedBonus + distance * 0.0045);
     if (boostTimer > 0) {
       boostTimer -= dt;
@@ -2195,6 +2195,20 @@
       if (!keys.down && sonic.rollTimer <= 0) sonic.rolling = false;
     }
 
+    // Superbike nitro exhaust & rear tire sparks!
+    if (sonic.form === "bike" && Math.random() < 0.7) {
+      particles.push({
+        x: sonic.x - 32,
+        y: sonic.y - (sonic.grounded ? 10 : 18) + (Math.random() - 0.5) * 6,
+        vx: -180 - Math.random() * 80,
+        vy: (Math.random() - 0.5) * 35,
+        r: 3 + Math.random() * 3.5,
+        color: Math.random() < 0.5 ? "#f97316" : "#fde047",
+        life: 0.22,
+        maxLife: 0.22,
+      });
+    }
+
     // Animation & speed trail
     sonic.runCycle += dt * (currentSpeed / 24);
     sonic.spinAngle += dt * 22;
@@ -2367,10 +2381,10 @@
       const ey = en.type === "buzzbot" ? en.y - en.h / 2 : en.y - en.h;
 
       if (rectsOverlap(sx, sy, hitW, hitH, ex, ey, en.w, en.h)) {
-        const attacking = sonicBall || boostTimer > 0 || superActive || sonic.form === "wolf" || sonic.form === "plane";
+        const attacking = sonicBall || boostTimer > 0 || superActive || sonic.form === "bike" || sonic.form === "plane";
         if (attacking) {
           en.alive = false;
-          const isHeavy = ch.id === "knuckles" || sonic.form === "wolf";
+          const isHeavy = ch.id === "knuckles" || sonic.form === "bike";
           const bonusPts = isHeavy ? 300 : 150;
           const bonusCoins = isHeavy ? 4 : 2;
           const bankGain = bonusCoins * getCoinBankMultiplier();
@@ -2392,7 +2406,7 @@
           triggerShake(5, 0.16);
           spawnParticles(en.x, ey + en.h / 2, "#fb923c", 18, 1.1);
           spawnParticles(en.x, ey + en.h / 2, "#fde047", 10, 0.9);
-          addPopup(en.x, ey - 10, sonic.form === "wolf" ? "🐺 WOLF CLAW SMASH! +300" : (ch.id === "knuckles" ? "+300 POWER SMASH!" : "+150 SMASH!"), "#fb923c");
+          addPopup(en.x, ey - 10, sonic.form === "bike" ? "🏍️ NITRO SMASH! +300" : (ch.id === "knuckles" ? "+300 POWER SMASH!" : "+150 SMASH!"), "#fb923c");
         } else {
           handlePlayerHit("A robot badnik stopped Sonic with 0 coins!");
         }
@@ -3396,155 +3410,189 @@
       ctx.beginPath();
       ctx.arc(38, 4, 3.5, 0, Math.PI * 2);
       ctx.fill();
-    } else if (sonic.form === "wolf" && !sonic.rolling) {
-      // ==================== FOUR-LEGGED RUNNING WOLF FORM ====================
-      const stride = sonic.runCycle * 1.05;
-      const bob = Math.abs(Math.sin(stride)) * 4;
-      ctx.translate(x, y - bob);
-      ctx.rotate(sonic.grounded ? Math.sin(stride) * 0.05 : -0.14);
+    } else if (sonic.form === "bike" && !sonic.rolling) {
+      // ==================== SUPERSONIC RACING BIKE FORM ====================
+      const wheelRot = distance * 0.16;
+      const wheelie = !sonic.grounded ? -0.26 : (boostTimer > 0 ? -0.14 : Math.sin(worldTime * 22) * 0.015);
+      ctx.translate(x, y);
+      ctx.rotate(wheelie);
 
-      // Mystical purple lunar aura
-      const wg = ctx.createRadialGradient(0, -24, 6, 0, -24, 46);
-      wg.addColorStop(0, "rgba(139, 92, 246, 0.34)");
-      wg.addColorStop(1, "rgba(139, 92, 246, 0)");
-      ctx.fillStyle = wg;
+      // Glowing headlight cone ahead of the superbike!
+      const beam = ctx.createLinearGradient(28, -24, 115, -10);
+      beam.addColorStop(0, "rgba(254, 249, 195, 0.45)");
+      beam.addColorStop(1, "rgba(254, 249, 195, 0)");
+      ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.arc(0, -24, 46, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Helper to draw an articulated wolf leg with clawed paw
-      function drawWolfLeg(hipX, hipY, phase, legColor, isFront) {
-        const swing = sonic.grounded ? Math.sin(phase) : (isFront ? 0.8 : -0.8);
-        const lift = sonic.grounded ? Math.max(0, -Math.cos(phase)) * 8 : 5;
-        const kneeX = hipX + swing * 11 + (isFront ? 3 : -4);
-        const kneeY = hipY + 12 - lift * 0.4;
-        const pawX = hipX + swing * 17 + (isFront ? 5 : -3);
-        const pawY = -3 - lift;
-
-        ctx.strokeStyle = legColor;
-        ctx.lineWidth = 7;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(hipX, hipY);
-        ctx.lineTo(kneeX, kneeY);
-        ctx.lineTo(pawX, pawY);
-        ctx.stroke();
-
-        // Silver-white clawed wolf paw
-        ctx.fillStyle = "#e2e8f0";
-        ctx.beginPath();
-        ctx.ellipse(pawX + 3, pawY + 1, 6, 3.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(pawX + 6, pawY, 4, 2);
-      }
-
-      // 1. Far legs (back-right & front-right, slightly darker for depth!)
-      drawWolfLeg(-18, -22, stride + Math.PI, "#172554", false);
-      drawWolfLeg(14, -22, stride + 0.5, "#172554", true);
-
-      // 2. Bushy wagging wolf tail streaming out behind!
-      ctx.save();
-      ctx.translate(-26, -28);
-      ctx.rotate(-0.25 + Math.sin(worldTime * 14) * 0.22);
-      ctx.fillStyle = "#1e1b4b";
-      ctx.beginPath();
-      ctx.ellipse(-15, 0, 19, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.ellipse(-28, 0, 8, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 3. Sleek horizontal four-legged wolf torso!
-      ctx.fillStyle = "#1e3a8a";
-      ctx.beginPath();
-      ctx.ellipse(-2, -26, 27, 13, -0.04, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Spiky Sonic wolf ridge along the back!
-      ctx.fillStyle = "#172554";
-      for (let i = 0; i < 3; i++) {
-        const bx = -14 + i * 11;
-        ctx.beginPath();
-        ctx.moveTo(bx, -37);
-        ctx.lineTo(bx - 12, -45);
-        ctx.lineTo(bx + 6, -36);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Shaggy silver-white neck & chest mane!
-      ctx.fillStyle = "#e2e8f0";
-      ctx.beginPath();
-      ctx.moveTo(12, -37);
-      ctx.lineTo(25, -31);
-      ctx.lineTo(21, -18);
-      ctx.lineTo(10, -16);
-      ctx.lineTo(6, -28);
+      ctx.moveTo(28, -26);
+      ctx.lineTo(112, -36);
+      ctx.lineTo(112, -2);
+      ctx.lineTo(28, -18);
       ctx.closePath();
       ctx.fill();
 
-      // 4. Near legs (back-left & front-left, bright wolf blue!)
-      drawWolfLeg(-16, -21, stride, "#1e40af", false);
-      drawWolfLeg(16, -21, stride + Math.PI + 0.5, "#1e40af", true);
-
-      // 5. Fierce forward-lunging wolf head!
-      ctx.fillStyle = "#1e3a8a";
+      // Rear nitro exhaust pipe & roaring flame!
+      ctx.fillStyle = "#94a3b8";
       ctx.beginPath();
-      ctx.arc(23, -39, 13.5, 0, Math.PI * 2);
+      ctx.moveTo(-16, -15);
+      ctx.lineTo(-33, -20);
+      ctx.lineTo(-31, -13);
+      ctx.lineTo(-14, -10);
+      ctx.closePath();
       ctx.fill();
 
-      // Swept-back shaggy wolf mane tufts behind head
-      ctx.fillStyle = "#172554";
+      const flameLen = 14 + Math.sin(worldTime * 48) * 7 + (boostTimer > 0 ? 12 : 0);
+      ctx.fillStyle = "#f97316";
       ctx.beginPath();
-      ctx.moveTo(20, -50); ctx.lineTo(0, -56); ctx.lineTo(14, -40); ctx.closePath();
+      ctx.moveTo(-32, -20);
+      ctx.lineTo(-32 - flameLen, -17);
+      ctx.lineTo(-31, -13);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#cbd5e1";
+      ctx.fillStyle = "#fef08a";
       ctx.beginPath();
-      ctx.moveTo(8, -53); ctx.lineTo(0, -56); ctx.lineTo(6, -48); ctx.closePath();
-      ctx.fill();
-
-      // Tall pointed wolf ears
-      ctx.fillStyle = "#172554";
-      ctx.beginPath();
-      ctx.moveTo(15, -49); ctx.lineTo(18, -64); ctx.lineTo(25, -49); ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.moveTo(17, -50); ctx.lineTo(19, -59); ctx.lineTo(22, -50); ctx.closePath();
+      ctx.moveTo(-32, -18.5);
+      ctx.lineTo(-32 - flameLen * 0.55, -17);
+      ctx.lineTo(-31, -15);
+      ctx.closePath();
       ctx.fill();
 
-      // Glowing amber-yellow wolf eye!
-      ctx.fillStyle = "#0f172a";
+      // Helper to draw spinning neon racing wheels
+      function drawBikeWheel(wx, wy) {
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(wheelRot);
+        // Rubber tire
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+        ctx.fill();
+        // Glowing neon rim
+        ctx.strokeStyle = ch.trail;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        // Spinning spokes
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1.6;
+        for (let s = 0; s < 4; s++) {
+          const a = (s / 4) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * 7.5, Math.sin(a) * 7.5);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Rear & front racing wheels!
+      drawBikeWheel(-20, -12.5);
+      drawBikeWheel(22, -12.5);
+
+      // Front fork connecting handlebars to front wheel
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.ellipse(29, -41, 6, 5, -0.2, 0, Math.PI * 2);
+      ctx.moveTo(22, -13);
+      ctx.lineTo(13, -34);
+      ctx.stroke();
+
+      // Main aerodynamic Superbike chassis (colored to your hero!)
+      ctx.fillStyle = ch.primary;
+      ctx.beginPath();
+      ctx.moveTo(-26, -24);
+      ctx.lineTo(-4, -22);
+      ctx.lineTo(14, -34);
+      ctx.lineTo(31, -24);
+      ctx.lineTo(24, -14);
+      ctx.lineTo(-14, -12);
+      ctx.closePath();
       ctx.fill();
+
+      // Bold racing stripe & engine block
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(-10, -21, 18, 9);
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.ellipse(30, -41, 3.8, 3, -0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.ellipse(31, -41, 1.3, 2.6, 0, 0, Math.PI * 2);
+      ctx.moveTo(-18, -22);
+      ctx.lineTo(24, -24);
+      ctx.lineTo(20, -20);
+      ctx.lineTo(-15, -19);
+      ctx.closePath();
       ctx.fill();
 
-      // Wolf snout, dark nose & sharp white fangs!
-      ctx.fillStyle = "#cbd5e1";
+      // Sleek tinted windshield visor & glowing headlight
+      ctx.fillStyle = "#38bdf8";
       ctx.beginPath();
-      ctx.ellipse(35, -34, 10, 5.2, 0, 0, Math.PI * 2);
+      ctx.moveTo(14, -34);
+      ctx.lineTo(24, -41);
+      ctx.lineTo(28, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fef9c3";
+      ctx.beginPath();
+      ctx.arc(29, -23, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hero crouched low over the bike, gripping the handlebars!
+      // Rider torso leaning forward
+      ctx.fillStyle = ch.primary;
+      ctx.beginPath();
+      ctx.ellipse(-5, -34, 11, 8, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rider arm reaching to handlebars + white glove
+      ctx.strokeStyle = ch.id === "sonic" || ch.id === "supersonic" ? "#fed7aa" : ch.primary;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -35);
+      ctx.lineTo(13, -33);
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(14, -33, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rider swept-back quills & head!
+      ctx.fillStyle = ch.primary;
+      ctx.beginPath();
+      ctx.moveTo(2, -52);
+      ctx.lineTo(-24, -56);
+      ctx.lineTo(-4, -42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-2, -45);
+      ctx.lineTo(-26, -44);
+      ctx.lineTo(-4, -36);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = ch.head;
+      ctx.beginPath();
+      ctx.arc(4, -45, 11.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rider eye & muzzle focused ahead!
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(10, -47, 5.5, 7, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = ch.eye;
+      ctx.beginPath();
+      ctx.ellipse(12, -47, 2.8, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = ch.muzzle;
+      ctx.beginPath();
+      ctx.ellipse(12, -39, 7, 4.2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.ellipse(43, -36, 3.6, 2.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Fangs
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.moveTo(35, -30); ctx.lineTo(37, -25); ctx.lineTo(39, -30);
-      ctx.moveTo(40, -30); ctx.lineTo(42, -26); ctx.lineTo(43, -30);
+      ctx.arc(18, -41, 2.4, 0, Math.PI * 2);
       ctx.fill();
     } else if (isBall) {
       // Supersonic spinning ball (colored per character!)
@@ -5078,7 +5126,7 @@
       return;
     }
     if (e.code === "Digit2") {
-      setForm("wolf");
+      setForm("bike");
       return;
     }
     if (e.code === "Digit3") {
@@ -5198,9 +5246,9 @@
     e.preventDefault();
     setForm("normal");
   });
-  formWolfBtn.addEventListener("pointerdown", (e) => {
+  formBikeBtn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    setForm("wolf");
+    setForm("bike");
   });
   formPlaneBtn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
