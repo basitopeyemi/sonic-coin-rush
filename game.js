@@ -89,6 +89,10 @@
   const touchPowerBtn = document.getElementById("touchPowerBtn");
   const formNormalBtn = document.getElementById("formNormalBtn");
   const formBikeBtn = document.getElementById("formBikeBtn");
+  const installBtn = document.getElementById("installBtn");
+  const installOverlay = document.getElementById("installOverlay");
+  const closeInstallBtn = document.getElementById("closeInstallBtn");
+  const installHelpText = document.getElementById("installHelpText");
 
   // Zones (change sky & vibe as player progresses!)
   const ZONES = [
@@ -5821,12 +5825,99 @@
     }
   });
 
-  // Click / touch directly on canvas to jump
-  canvas.addEventListener("pointerdown", () => {
-    if (mode === "playing") {
+  // Tap or swipe directly on canvas (Swipe Up / Tap = Jump or Fly Up, Swipe Down = Roll / Dive)
+  let canvasTouchStartY = null;
+  let canvasSwiped = false;
+
+  canvas.addEventListener("pointerdown", (e) => {
+    canvasTouchStartY = e.clientY;
+    canvasSwiped = false;
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (canvasTouchStartY === null || canvasSwiped || mode !== "playing") return;
+    const dy = e.clientY - canvasTouchStartY;
+    if (dy < -24) {
+      canvasSwiped = true;
+      keys.up = true;
       doJump();
+      setTimeout(() => { keys.up = false; }, 220);
+    } else if (dy > 24) {
+      canvasSwiped = true;
+      keys.down = true;
+      doRoll(true);
+      setTimeout(() => { keys.down = false; }, 320);
     }
   });
+
+  canvas.addEventListener("pointerup", () => {
+    if (!canvasSwiped && mode === "playing") {
+      doJump();
+    }
+    canvasTouchStartY = null;
+    canvasSwiped = false;
+  });
+
+  canvas.addEventListener("pointercancel", () => {
+    canvasTouchStartY = null;
+    canvasSwiped = false;
+  });
+
+  // PWA Service Worker & Mobile App Install Button
+  let deferredInstallPrompt = null;
+  const isStandaloneApp =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+
+  if (isStandaloneApp && installBtn) {
+    installBtn.classList.add("hidden");
+  }
+
+  if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installBtn) installBtn.classList.remove("hidden");
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    if (installBtn) installBtn.classList.add("hidden");
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener("click", async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          installBtn.classList.add("hidden");
+        }
+        deferredInstallPrompt = null;
+      } else if (installOverlay && installHelpText) {
+        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (isIOS) {
+          installHelpText.textContent =
+            "On iPhone/iPad (Safari): 1) Tap the Share button at the bottom of your screen. 2) Tap 'Add to Home Screen' and press Add. Now you can open Sonic Coin Rush like a real mobile app — even offline!";
+        } else {
+          installHelpText.textContent =
+            "On Android (Chrome): 1) Tap the 3-dot menu (⋮) in the top-right corner. 2) Tap 'Install app' or 'Add to Home screen'. Now Sonic Coin Rush is installed on your phone and works offline!";
+        }
+        installOverlay.classList.remove("hidden");
+      }
+    });
+  }
+
+  if (closeInstallBtn && installOverlay) {
+    closeInstallBtn.addEventListener("click", () => {
+      installOverlay.classList.add("hidden");
+    });
+  }
 
   startBtn.addEventListener("click", () => {
     if (!hasSeenStory) openStoryPrologue();
@@ -5874,6 +5965,9 @@
   touchJumpBtn.addEventListener("pointerleave", () => {
     keys.up = false;
   });
+  touchJumpBtn.addEventListener("pointercancel", () => {
+    keys.up = false;
+  });
 
   touchRollBtn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -5884,6 +5978,9 @@
     keys.down = false;
   });
   touchRollBtn.addEventListener("pointerleave", () => {
+    keys.down = false;
+  });
+  touchRollBtn.addEventListener("pointercancel", () => {
     keys.down = false;
   });
 
