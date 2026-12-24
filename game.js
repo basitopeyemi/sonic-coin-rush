@@ -87,6 +87,9 @@
   const touchJumpBtn = document.getElementById("touchJumpBtn");
   const touchRollBtn = document.getElementById("touchRollBtn");
   const touchPowerBtn = document.getElementById("touchPowerBtn");
+  const formNormalBtn = document.getElementById("formNormalBtn");
+  const formWolfBtn = document.getElementById("formWolfBtn");
+  const formPlaneBtn = document.getElementById("formPlaneBtn");
 
   // Zones (change sky & vibe as player progresses!)
   const ZONES = [
@@ -285,6 +288,15 @@
       } else {
         this.tone(440, 440, 0.12, "square", 0.09);
       }
+    },
+    wolfHowl() {
+      this.tone(240, 560, 0.28, "sawtooth", 0.09, 0);
+      this.tone(560, 460, 0.34, "triangle", 0.12, 0.26);
+      this.tone(180, 320, 0.24, "sine", 0.09, 0.05);
+    },
+    planeTransform() {
+      this.tone(220, 980, 0.32, "sawtooth", 0.08, 0);
+      this.tone(440, 1420, 0.26, "triangle", 0.1, 0.08);
     },
   };
 
@@ -766,6 +778,8 @@
     revivesLeft: 0,
     hp: 5,
     maxHp: 5,
+    form: "normal", // normal | wolf | plane
+    planePitch: 0,
     koTimer: 0,
     koAnim: { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 },
     magnetTimer: 0,
@@ -835,6 +849,7 @@
 
   // Input tracking
   const keys = {
+    up: false,
     down: false,
   };
 
@@ -880,6 +895,8 @@
     sonic.revivesLeft = shopData.upgrades.revive > 0 ? 1 : 0;
     sonic.maxHp = 5;
     sonic.hp = sonic.maxHp;
+    sonic.form = "normal";
+    sonic.planePitch = 0;
     sonic.koTimer = 0;
     sonic.koAnim = { active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0 };
     sonic.magnetTimer = 0;
@@ -927,9 +944,10 @@
     particles = [];
     popups = [];
 
-    // Starter welcoming coin trail past the Starting Line
+    // Starter welcoming coin trail past the Starting Line (ground + sky coins!)
     for (let i = 0; i < 6; i++) {
       coinItems.push(makeCoin(420 + i * 44, GROUND_Y - 34));
+      coinItems.push(makeCoin(440 + i * 48, 155 - Math.sin((i / 5) * Math.PI) * 40));
     }
     nextSpawnX = 760;
     updateHud();
@@ -961,10 +979,47 @@
     shakeTimer = Math.max(shakeTimer, duration);
   }
 
+  function setForm(newForm) {
+    if (sonic.form === newForm) return;
+    AudioEngine.init();
+    sonic.form = newForm;
+    sonic.rolling = false;
+
+    const ch = getActiveChar();
+    if (newForm === "wolf") {
+      AudioEngine.wolfHowl();
+      triggerShake(6, 0.2);
+      spawnParticles(sonic.x, sonic.y - 28, "#818cf8", 22, 1.2);
+      spawnParticles(sonic.x, sonic.y - 28, "#fde047", 12, 0.9);
+      pushEggman(-38);
+      addPopup(sonic.x, sonic.y - 74, "🐺 AWOOOOO! WOLF MODE!", "#c4b5fd");
+      if (mode === "playing") eggmanSay("A GIANT WOLF?! YIKES!", 1.8);
+    } else if (newForm === "plane") {
+      AudioEngine.planeTransform();
+      sonic.grounded = false;
+      sonic.vy = -120;
+      if (sonic.y > 240) sonic.y = 215;
+      spawnParticles(sonic.x, sonic.y - 20, "#38bdf8", 22, 1.2);
+      spawnParticles(sonic.x, sonic.y - 20, "#ffffff", 12, 0.9);
+      addPopup(sonic.x, sonic.y - 64, "✈️ AEROPLANE MODE! GRAB SKY COINS!", "#7dd3fc");
+      if (mode === "playing") eggmanSay("HEY! GET BACK DOWN HERE!", 1.8);
+    } else {
+      AudioEngine.coin();
+      spawnParticles(sonic.x, sonic.y - 24, ch.trail, 14, 0.9);
+      addPopup(sonic.x, sonic.y - 64, `${ch.icon} NORMAL FORM`, ch.trail);
+    }
+    updateHud();
+  }
+
   function doJump() {
     if (mode !== "playing" || countdownTimer > 0 || sonic.koTimer > 0) return;
+    if (sonic.form === "plane") {
+      sonic.vy = -260;
+      return;
+    }
     const ch = getActiveChar();
-    const jumpBoost = (shopData.upgrades.jumpBoots || 0) * 38;
+    const wolfBoost = sonic.form === "wolf" ? 95 : 0;
+    const jumpBoost = (shopData.upgrades.jumpBoots || 0) * 38 + wolfBoost;
     const freeFly = sonic.superTimer > 0 && (ch.id === "tails" || ch.id === "supersonic" || ch.id === "silver" || ch.id === "hypershadow");
     if (sonic.grounded) {
       sonic.vy = (ch.id === "tails" || ch.id === "silver" ? -720 : -760) - jumpBoost;
@@ -972,12 +1027,12 @@
       sonic.jumpsLeft = getMaxJumps() - 1;
       sonic.rolling = false;
       AudioEngine.jump(false);
-      spawnParticles(sonic.x, sonic.y, ch.trail, 8, 0.7);
+      spawnParticles(sonic.x, sonic.y, sonic.form === "wolf" ? "#a78bfa" : ch.trail, 8, 0.7);
     } else if (freeFly || sonic.jumpsLeft > 0) {
       sonic.vy = (freeFly ? -520 : (ch.id === "tails" || ch.id === "silver" ? -640 : -680)) - jumpBoost * 0.55;
       if (!freeFly) sonic.jumpsLeft -= 1;
       AudioEngine.jump(true);
-      spawnParticles(sonic.x, sonic.y - 20, ch.trail, 12, 0.9);
+      spawnParticles(sonic.x, sonic.y - 20, sonic.form === "wolf" ? "#a78bfa" : ch.trail, 12, 0.9);
       if (!freeFly && ch.id === "tails" && sonic.jumpsLeft === 0) {
         addPopup(sonic.x, sonic.y - 60, "TAIL FLY!", "#fde047");
       }
@@ -1196,6 +1251,33 @@
         });
       }
       chunkWidth = 430;
+    }
+
+    // Spawn rich SKY COINS high in the clouds for Aeroplane Mode & high flyers!
+    const skyRoll = Math.random();
+    if (skyRoll < 0.42) {
+      // Wavy sky coin highway across the clouds
+      const baseSkyY = 92 + Math.random() * 75;
+      for (let i = 0; i < 7; i++) {
+        const sy = baseSkyY + Math.sin((i / 6) * Math.PI * 2) * 30;
+        coinItems.push(makeCoin(startX + 35 + i * 44, sy));
+      }
+    } else if (skyRoll < 0.74) {
+      // Sparkling sky coin ring with a bonus Mega Gem in the middle!
+      const cx = startX + 190;
+      const cy = 128 + Math.random() * 55;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        coinItems.push(makeCoin(cx + Math.cos(ang) * 46, cy + Math.sin(ang) * 34));
+      }
+      coinItems.push({ x: cx, y: cy, collected: false, gem: true });
+    } else {
+      // Twin cloud coin streaks
+      const sy1 = 88 + Math.random() * 40;
+      for (let i = 0; i < 5; i++) {
+        coinItems.push(makeCoin(startX + 55 + i * 46, sy1));
+        coinItems.push(makeCoin(startX + 55 + i * 46, sy1 + 44));
+      }
     }
 
     return startX + chunkWidth + 55 + Math.random() * 65;
@@ -1504,8 +1586,9 @@
           updateHud();
           return;
         }
-        // Hero knocked out -> auto-respawns so the game NEVER ENDS!
-        triggerHeroKO();
+        // Hero HP / power finished -> Game Over!
+        eggmanKos += 1;
+        endGame(reason || `Dr. Eggman defeated ${getActiveChar().name}!`);
         return;
       }
 
@@ -1561,6 +1644,11 @@
 
     zonePillEl.textContent = `∞ ${ZONES[zoneIndex].name}`;
     goalBarEl.classList.add("hidden");
+
+    // Highlight active transformation button
+    formNormalBtn.classList.toggle("active", sonic.form === "normal");
+    formWolfBtn.classList.toggle("active", sonic.form === "wolf");
+    formPlaneBtn.classList.toggle("active", sonic.form === "plane");
     bankTopCountEl.textContent = shopData.bankCoins.toLocaleString();
     shopBankCountEl.textContent = shopData.bankCoins.toLocaleString();
     activeRunnerTagEl.textContent = `Runner: ${ch.icon} ${ch.name} · ${ch.powerName}`;
@@ -2045,17 +2133,44 @@
           sonic.homingState = null;
         }
       }
+    } else if (sonic.form === "plane") {
+      // Smooth Aeroplane sky-flight physics!
+      let targetVy = 0;
+      if (keys.up) targetVy = -280;
+      else if (keys.down) targetVy = 280;
+      else targetVy = Math.sin(worldTime * 3.5) * 28; // gentle cruise hover
+      sonic.vy += (targetVy - sonic.vy) * Math.min(1, dt * 8);
+      sonic.y += sonic.vy * dt;
+      sonic.y = Math.max(70, Math.min(GROUND_Y - 18, sonic.y));
+      sonic.grounded = false;
+      sonic.rolling = false;
+      sonic.planePitch += ((sonic.vy / 700) - sonic.planePitch) * Math.min(1, dt * 10);
+
+      // Jet afterburner & wingtip contrail particles!
+      if (Math.random() < 0.75) {
+        particles.push({
+          x: sonic.x - 32,
+          y: sonic.y - 16 + (Math.random() - 0.5) * 6,
+          vx: -190 - Math.random() * 70,
+          vy: (Math.random() - 0.5) * 25,
+          r: 3.5 + Math.random() * 3.5,
+          color: Math.random() < 0.5 ? "#38bdf8" : "#fde047",
+          life: 0.24,
+          maxLife: 0.24,
+        });
+      }
     } else {
       sonic.vy += getGravity() * dt;
       sonic.y += sonic.vy * dt;
       sonic.grounded = false;
     }
 
-    // Check platform landings (one-way from above)
+    // Check platform landings (one-way from above — skipped in Aeroplane mode!)
     for (const p of platforms) {
       p.x -= dx;
       const sonicHalf = 16;
       if (
+        sonic.form !== "plane" &&
         !sonic.homingState &&
         sonic.vy >= 0 &&
         prevY <= p.y + 8 &&
@@ -2072,7 +2187,7 @@
     }
 
     // Ground landing
-    if (!sonic.homingState && sonic.y >= GROUND_Y) {
+    if (sonic.form !== "plane" && !sonic.homingState && sonic.y >= GROUND_Y) {
       sonic.y = GROUND_Y;
       sonic.vy = 0;
       sonic.grounded = true;
@@ -2252,12 +2367,12 @@
       const ey = en.type === "buzzbot" ? en.y - en.h / 2 : en.y - en.h;
 
       if (rectsOverlap(sx, sy, hitW, hitH, ex, ey, en.w, en.h)) {
-        const attacking = sonicBall || boostTimer > 0 || superActive;
+        const attacking = sonicBall || boostTimer > 0 || superActive || sonic.form === "wolf" || sonic.form === "plane";
         if (attacking) {
           en.alive = false;
-          const isKnux = ch.id === "knuckles";
-          const bonusPts = isKnux ? 300 : 150;
-          const bonusCoins = isKnux ? 4 : 2;
+          const isHeavy = ch.id === "knuckles" || sonic.form === "wolf";
+          const bonusPts = isHeavy ? 300 : 150;
+          const bonusCoins = isHeavy ? 4 : 2;
           const bankGain = bonusCoins * getCoinBankMultiplier();
           enemiesSmashed += 1;
           score += bonusPts;
@@ -2267,9 +2382,9 @@
           shopData.bankCoins += bankGain;
           addSuperCharge(22);
           saveShopData();
-          pushEggman(isKnux ? -44 : -24);
+          pushEggman(isHeavy ? -44 : -24);
           if (Math.random() < 0.65) eggmanSay("HEY! MY ROBOTS!");
-          if (!sonic.grounded && !sonic.rolling && !superActive) {
+          if (!sonic.grounded && !sonic.rolling && !superActive && sonic.form !== "plane") {
             sonic.vy = -560;
             sonic.jumpsLeft = Math.max(1, sonic.jumpsLeft);
           }
@@ -2277,7 +2392,7 @@
           triggerShake(5, 0.16);
           spawnParticles(en.x, ey + en.h / 2, "#fb923c", 18, 1.1);
           spawnParticles(en.x, ey + en.h / 2, "#fde047", 10, 0.9);
-          addPopup(en.x, ey - 10, isKnux ? "+300 POWER SMASH!" : "+150 SMASH!", "#fb923c");
+          addPopup(en.x, ey - 10, sonic.form === "wolf" ? "🐺 WOLF CLAW SMASH! +300" : (ch.id === "knuckles" ? "+300 POWER SMASH!" : "+150 SMASH!"), "#fb923c");
         } else {
           handlePlayerHit("A robot badnik stopped Sonic with 0 coins!");
         }
@@ -2393,7 +2508,9 @@
       if (eggman.plasmaDelay <= 0) {
         eggman.plasmaQueue -= 1;
         eggman.plasmaDelay = 0.36;
-        const shotY = eggman.plasmaQueue % 2 === 0 ? GROUND_Y - 26 : GROUND_Y - 78;
+        const shotY = sonic.form === "plane"
+          ? Math.max(72, Math.min(GROUND_Y - 26, sonic.y - 18 + (Math.random() - 0.5) * 44))
+          : (eggman.plasmaQueue % 2 === 0 ? GROUND_Y - 26 : GROUND_Y - 78);
         eggShots.push({
           x: eggman.x + 36,
           y: shotY,
@@ -2467,14 +2584,16 @@
           eggmanSay("CATCH THIS BOMB!", 1.8);
           spawnParticles(eggman.x + 30, eggman.y - 6, "#fb923c", 8, 0.7);
         } else {
-          // Attack 4: Charge up the Egg Laser!
+          // Attack 4: Charge up the Egg Laser! (aims in the sky if Sonic is in Aeroplane mode!)
           const lowBeam = Math.random() < 0.62;
           eggman.laserState = "charging";
           eggman.laserTimer = 1.25;
-          eggman.laserY = lowBeam ? GROUND_Y - 22 : GROUND_Y - 78;
+          eggman.laserY = sonic.form === "plane"
+            ? Math.max(76, Math.min(GROUND_Y - 30, sonic.y - 18))
+            : (lowBeam ? GROUND_Y - 22 : GROUND_Y - 78);
           eggman.laserHitPlayer = false;
           AudioEngine.laserCharge();
-          eggmanSay(lowBeam ? "LASER LOW! JUMP!" : "LASER HIGH! DUCK!", 1.5);
+          eggmanSay(sonic.form === "plane" ? "SKY LASER! DODGE!" : (lowBeam ? "LASER LOW! JUMP!" : "LASER HIGH! DUCK!"), 1.5);
         }
       }
     } else if (eggman.laserState === "charging") {
@@ -3177,7 +3296,243 @@
       ctx.fill();
     }
 
-    if (isBall) {
+    if (sonic.form === "plane") {
+      // ==================== AEROPLANE FORM ====================
+      ctx.translate(x, y - 18);
+      ctx.rotate(sonic.planePitch);
+
+      // Blazing jet afterburner flame
+      const jetLen = 20 + Math.sin(worldTime * 45) * 8;
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.moveTo(-30, -2);
+      ctx.lineTo(-30 - jetLen, 4);
+      ctx.lineTo(-30, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.moveTo(-30, 1);
+      ctx.lineTo(-30 - jetLen * 0.6, 4);
+      ctx.lineTo(-30, 7);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rear tail fin (classic red with golden lightning bolt!)
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.moveTo(-26, -2);
+      ctx.lineTo(-36, -24);
+      ctx.lineTo(-16, -22);
+      ctx.lineTo(-10, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Upper wing
+      ctx.fillStyle = ch.primary;
+      ctx.beginPath();
+      ctx.moveTo(-12, -4);
+      ctx.lineTo(-22, -20);
+      ctx.lineTo(10, -14);
+      ctx.lineTo(14, -4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main sleek Aeroplane fuselage!
+      ctx.fillStyle = ch.head;
+      ctx.beginPath();
+      ctx.moveTo(-30, 4);
+      ctx.quadraticCurveTo(-10, -14, 24, -4);
+      ctx.lineTo(38, 4);
+      ctx.lineTo(24, 12);
+      ctx.quadraticCurveTo(-10, 16, -30, 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // White racing stripe along body
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-22, 3, 46, 4);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-18, 5, 36, 2);
+
+      // Lower wing (swept forward)
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.moveTo(-8, 7);
+      ctx.lineTo(-18, 22);
+      ctx.lineTo(12, 16);
+      ctx.lineTo(16, 7);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glass cockpit canopy with hero eyes peeking out!
+      ctx.fillStyle = "#7dd3fc";
+      ctx.beginPath();
+      ctx.ellipse(6, -7, 13, 7, 0.1, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Hero eye inside cockpit
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(10, -8, 3.5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = ch.eye;
+      ctx.beginPath();
+      ctx.arc(11, -8, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spinning nose propeller blur!
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 3;
+      const propH = 14 + Math.sin(worldTime * 60) * 5;
+      ctx.beginPath();
+      ctx.moveTo(39, 4 - propH);
+      ctx.lineTo(39, 4 + propH);
+      ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(38, 4, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (sonic.form === "wolf" && !sonic.rolling) {
+      // ==================== WOLF / WEREHOG FORM ====================
+      const bob = Math.abs(Math.sin(sonic.runCycle)) * 5;
+      ctx.translate(x, y - bob);
+      ctx.rotate(sonic.grounded ? 0.12 : -0.1);
+
+      // Mystical purple lunar aura
+      const wg = ctx.createRadialGradient(0, -30, 6, 0, -30, 42);
+      wg.addColorStop(0, "rgba(139, 92, 246, 0.35)");
+      wg.addColorStop(1, "rgba(139, 92, 246, 0)");
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(0, -30, 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bushy wagging wolf tail (dark navy + silver tip)
+      ctx.save();
+      ctx.translate(-12, -20);
+      ctx.rotate(-0.4 + Math.sin(worldTime * 15) * 0.25);
+      ctx.fillStyle = "#1e1b4b";
+      ctx.beginPath();
+      ctx.ellipse(-14, 0, 18, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.ellipse(-26, 0, 7, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Powerful running wolf legs & clawed paws
+      const legA = Math.sin(sonic.runCycle) * 16;
+      const legB = Math.sin(sonic.runCycle + Math.PI) * 16;
+      ctx.fillStyle = "#1e3a8a";
+      ctx.beginPath();
+      ctx.ellipse(-4 + legB, -8, 12, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(4 + legA, -8, 12, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // White wolf claws on feet
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(10 + legA, -9, 6, 3);
+      ctx.fillRect(2 + legB, -9, 6, 3);
+
+      // Broad furry Werehog / Wolf torso + shaggy silver chest mane
+      ctx.fillStyle = "#1e3a8a";
+      ctx.beginPath();
+      ctx.ellipse(0, -28, 15, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(2, -40);
+      ctx.lineTo(14, -32);
+      ctx.lineTo(10, -20);
+      ctx.lineTo(2, -16);
+      ctx.lineTo(-4, -26);
+      ctx.closePath();
+      ctx.fill();
+
+      // Giant clawed wolf front arm slashing forward!
+      ctx.strokeStyle = "#1e3a8a";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(4, -30);
+      ctx.lineTo(22, -24 + Math.sin(sonic.runCycle) * 5);
+      ctx.stroke();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.arc(24, -24 + Math.sin(sonic.runCycle) * 5, 7, 0, Math.PI * 2);
+      ctx.fill();
+      // 3 sharp white wolf claws!
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      const clawY = -24 + Math.sin(sonic.runCycle) * 5;
+      ctx.beginPath();
+      ctx.moveTo(28, clawY - 4); ctx.lineTo(35, clawY - 6);
+      ctx.moveTo(29, clawY); ctx.lineTo(36, clawY);
+      ctx.moveTo(28, clawY + 4); ctx.lineTo(35, clawY + 6);
+      ctx.stroke();
+
+      // Shaggy spiked wolf mane / quills with silver tips
+      ctx.fillStyle = "#172554";
+      ctx.beginPath();
+      ctx.moveTo(4, -56); ctx.lineTo(-32, -62); ctx.lineTo(-8, -42); ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, -47); ctx.lineTo(-34, -45); ctx.lineTo(-6, -34); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.moveTo(-18, -59); ctx.lineTo(-32, -62); ctx.lineTo(-22, -52); ctx.closePath();
+      ctx.fill();
+
+      // Wolf head
+      ctx.fillStyle = "#1e3a8a";
+      ctx.beginPath();
+      ctx.arc(4, -48, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tall pointed wolf ears
+      ctx.fillStyle = "#172554";
+      ctx.beginPath();
+      ctx.moveTo(-4, -58); ctx.lineTo(1, -74); ctx.lineTo(9, -58); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.moveTo(-1, -59); ctx.lineTo(1, -69); ctx.lineTo(5, -59); ctx.closePath();
+      ctx.fill();
+
+      // Fierce glowing amber-yellow wolf eye!
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.ellipse(12, -50, 7, 6, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.ellipse(13, -50, 4.5, 3.5, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.ellipse(14, -50, 1.4, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wolf snout, dark nose & sharp white fangs!
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.ellipse(17, -41, 11, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.ellipse(26, -44, 4, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Fangs
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(18, -37); ctx.lineTo(20, -32); ctx.lineTo(22, -37);
+      ctx.moveTo(23, -37); ctx.lineTo(25, -33); ctx.lineTo(26, -37);
+      ctx.fill();
+    } else if (isBall) {
       // Supersonic spinning ball (colored per character!)
       const cy = y - 21;
       ctx.translate(x, cy);
@@ -4704,7 +5059,21 @@
       return;
     }
 
+    if (e.code === "Digit1") {
+      setForm("normal");
+      return;
+    }
+    if (e.code === "Digit2") {
+      setForm("wolf");
+      return;
+    }
+    if (e.code === "Digit3") {
+      setForm("plane");
+      return;
+    }
+
     if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+      keys.up = true;
       if (mode === "menu" || mode === "gameover") {
         startNewGame();
       } else if (mode === "playing" && !e.repeat) {
@@ -4732,6 +5101,9 @@
   });
 
   window.addEventListener("keyup", (e) => {
+    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+      keys.up = false;
+    }
     if (e.code === "ArrowDown" || e.code === "KeyS") {
       keys.down = false;
     }
@@ -4780,8 +5152,15 @@
 
   touchJumpBtn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    keys.up = true;
     if (mode === "menu" || mode === "gameover") startNewGame();
     else doJump();
+  });
+  touchJumpBtn.addEventListener("pointerup", () => {
+    keys.up = false;
+  });
+  touchJumpBtn.addEventListener("pointerleave", () => {
+    keys.up = false;
   });
 
   touchRollBtn.addEventListener("pointerdown", (e) => {
@@ -4799,6 +5178,19 @@
   touchPowerBtn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     activateSuperPower();
+  });
+
+  formNormalBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    setForm("normal");
+  });
+  formWolfBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    setForm("wolf");
+  });
+  formPlaneBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    setForm("plane");
   });
 
   // Main animation loop
