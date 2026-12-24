@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Sonic Coin Rush</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div class="game-shell">
@@ -97,9 +97,9 @@
           <p class="tagline">Outrun Dr. Eggman in his Egg Mobile! Collect golden coins, hit boost pads, bounce on springs, and smash robot badniks!</p>
 
           <div class="controls-grid">
-            <div class="control-item"><kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> <span>Jump</span> &nbsp; <kbd>↓</kbd> / <kbd>S</kbd> <span>Spin Roll</span></div>
-            <div class="control-item"><kbd>E</kbd> / <kbd>Shift</kbd> <span>Movie Super Power!</span> &nbsp; <kbd>B</kbd> <span>Shop</span></div>
-            <div class="control-item"><kbd>P</kbd> <span>Pause</span> &nbsp; <kbd>M</kbd> <span>Sound</span></div>
+            <div class="control-item"><kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> <span>Jump / Fly Up</span> &nbsp; <kbd>↓</kbd> / <kbd>S</kbd> <span>Roll / Dive</span></div>
+            <div class="control-item"><kbd>1</kbd> <span>Normal</span> &nbsp; <kbd>2</kbd> <span>🐺 Wolf Mode</span> &nbsp; <kbd>3</kbd> <span>✈️ Aeroplane (Sky Coins!)</span></div>
+            <div class="control-item"><kbd>E</kbd> / <kbd>Shift</kbd> <span>Super Power</span> &nbsp; <kbd>B</kbd> <span>Shop</span> &nbsp; <kbd>P</kbd> <span>Pause</span></div>
           </div>
 
           <div class="tips-box">
@@ -252,14 +252,16 @@
     <!-- Mobile / Mouse quick buttons -->
     <footer class="bottom-bar">
       <div class="touch-controls">
-        <button id="touchJumpBtn" class="action-btn jump-btn">⬆ JUMP (Space)</button>
-        <button id="touchRollBtn" class="action-btn roll-btn">🌀 SPIN ROLL (↓)</button>
-        <button id="touchPowerBtn" class="action-btn power-btn ready">⚡ SUPER POWER (E)</button>
+        <button id="touchJumpBtn" class="action-btn jump-btn">⬆ JUMP / UP</button>
+        <button id="touchRollBtn" class="action-btn roll-btn">🌀 ROLL / DOWN</button>
+        <button id="touchPowerBtn" class="action-btn power-btn ready">⚡ POWER (E)</button>
+        <button id="formNormalBtn" class="action-btn form-btn active">⚡ NORMAL (1)</button>
+        <button id="formWolfBtn" class="action-btn wolf-btn">🐺 WOLF (2)</button>
+        <button id="formPlaneBtn" class="action-btn plane-btn">✈️ PLANE (3)</button>
       </div>
-      <div class="hint-text">Collect coins · Hit springs · Smash robots · Grab Magnets &amp; Shields</div>
     </footer>
   </div>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=3"></script>
 </body>
 </html>
