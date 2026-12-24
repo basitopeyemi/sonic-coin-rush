@@ -878,6 +878,7 @@
   let springs = [];
   let boostPads = [];
   let powerups = [];
+  let roadObstacles = [];
   let skyObstacles = [];
   let skyObstacleTimer = 0;
   let eggBombs = [];
@@ -978,26 +979,32 @@
     springs = [];
     boostPads = [];
     powerups = [];
+    roadObstacles = [];
     skyObstacles = [];
-    skyObstacleTimer = 0.8;
+    skyObstacleTimer = 0.5;
     eggBombs = [];
     eggShots = [];
     particles = [];
     popups = [];
 
-    // Starter welcoming coin trail past the Starting Line (ground only—sky coins appear when you grab a Glider!)
-    for (let i = 0; i < 6; i++) {
-      coinItems.push(makeCoin(420 + i * 44, GROUND_Y - 34));
+    // Starter welcoming coin trail + immediate road obstacle ahead!
+    for (let i = 0; i < 5; i++) {
+      coinItems.push(makeCoin(410 + i * 42, GROUND_Y - 34));
+    }
+    roadObstacles.push({ type: "crate", x: 675, y: GROUND_Y, w: 44, h: 48, passed: false });
+    for (let i = 0; i < 4; i++) {
+      const t = i / 3;
+      coinItems.push(makeCoin(635 + i * 34, GROUND_Y - 68 - Math.sin(t * Math.PI) * 58));
     }
     // Welcoming Flying Glider ahead on the track so you can grab it and fly right away!
     powerups.push({
       type: "glider",
-      x: 900,
-      y: GROUND_Y - 56,
+      x: 920,
+      y: GROUND_Y - 58,
       collected: false,
       bob: 0,
     });
-    nextSpawnX = 760;
+    nextSpawnX = 780;
     updateHud();
   }
 
@@ -1185,20 +1192,25 @@
     const patternRoll = Math.random();
     let chunkWidth = 420;
 
-    if (patternRoll < 0.22) {
-      // Pattern 1: Jump arc of coins over spikes
-      const spikeCount = Math.random() < 0.15 + difficulty * 0.45 ? 2 : 1;
-      for (let i = 0; i < spikeCount; i++) {
-        spikes.push({ x: startX + 110 + i * 38, y: GROUND_Y, w: 36, h: 30 });
+    if (patternRoll < 0.20) {
+      // Pattern 1: Eggman Metal Road Barricade Crate + Spinning Sawblade ahead!
+      roadObstacles.push({ type: "crate", x: startX + 95, y: GROUND_Y, w: 44, h: 48, passed: false });
+      roadObstacles.push({ type: "saw", x: startX + 265, y: GROUND_Y, w: 40, h: 36, passed: false });
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4;
+        coinItems.push(makeCoin(startX + 45 + i * 36, GROUND_Y - 65 - Math.sin(t * Math.PI) * 65));
       }
-      for (let i = 0; i < 6; i++) {
-        const t = i / 5;
-        const arcY = GROUND_Y - 36 - Math.sin(t * Math.PI) * 110;
-        coinItems.push(makeCoin(startX + 44 + i * 34, arcY));
+      chunkWidth = 370;
+    } else if (patternRoll < 0.38) {
+      // Pattern 2: Flaming Fire Hurdle + Overhead Electric Barrier (Roll under or jump over!)
+      roadObstacles.push({ type: "hurdle", x: startX + 105, y: GROUND_Y, w: 32, h: 54, passed: false });
+      roadObstacles.push({ type: "overhead", x: startX + 275, y: GROUND_Y - 36, w: 54, h: 34, passed: false });
+      for (let i = 0; i < 4; i++) {
+        coinItems.push(makeCoin(startX + 245 + i * 32, GROUND_Y - 22));
       }
-      chunkWidth = 350;
-    } else if (patternRoll < 0.44) {
-      // Pattern 2: Elevated floating platform with coin row + ground robot below
+      chunkWidth = 390;
+    } else if (patternRoll < 0.56) {
+      // Pattern 3: Elevated floating platform with coin row + ground robot & spikes below
       const platW = 240 + Math.random() * 80;
       const platY = GROUND_Y - (108 + Math.random() * 35);
       platforms.push({ x: startX + 40, y: platY, w: platW, h: 24 });
@@ -1207,10 +1219,10 @@
       for (let i = 0; i < cCount; i++) {
         coinItems.push(makeCoin(startX + 65 + i * 40, platY - 30));
       }
-      // Robot patrolling underneath
+      spikes.push({ x: startX + 45, y: GROUND_Y, w: 36, h: 30 });
       enemies.push({
         type: "motobug",
-        x: startX + platW * 0.55,
+        x: startX + platW * 0.65,
         y: GROUND_Y,
         w: 44,
         h: 32,
@@ -1218,21 +1230,18 @@
         alive: true,
         anim: Math.random() * 6,
       });
-      // Optional ground coins
-      for (let i = 0; i < 3; i++) {
-        coinItems.push(makeCoin(startX + 80 + i * 44, GROUND_Y - 32));
-      }
-      chunkWidth = platW + 170;
-    } else if (patternRoll < 0.63) {
-      // Pattern 3: Red Spring Pad launching into a sky highway of coins!
+      chunkWidth = platW + 150;
+    } else if (patternRoll < 0.74) {
+      // Pattern 4: Red Spring Pad launching over double road crates & spikes!
       const arcScale = Math.max(0.68, Math.min(1.15, currentSpeed / 360));
-      springs.push({ x: startX + 55, y: GROUND_Y, w: 40, h: 24, bounceAnim: 0 });
+      springs.push({ x: startX + 45, y: GROUND_Y, w: 40, h: 24, bounceAnim: 0 });
       for (let i = 0; i < 7; i++) {
         const t = i / 6;
         const y = GROUND_Y - 140 - Math.sin(t * Math.PI) * 120;
-        coinItems.push(makeCoin(startX + 105 + i * (38 * arcScale), y));
+        coinItems.push(makeCoin(startX + 100 + i * (38 * arcScale), y));
       }
-      // High bonus platform at the end
+      roadObstacles.push({ type: "crate", x: startX + Math.round(165 * arcScale) + 25, y: GROUND_Y, w: 44, h: 48, passed: false });
+      spikes.push({ x: startX + Math.round(230 * arcScale) + 30, y: GROUND_Y, w: 36, h: 30 });
       const platStart = startX + Math.round(310 * arcScale) + 40;
       platforms.push({ x: platStart, y: GROUND_Y - 145, w: 180, h: 24 });
       if (Math.random() < 0.45) {
@@ -1248,18 +1257,17 @@
           coinItems.push(makeCoin(platStart + 25 + i * 42, GROUND_Y - 175));
         }
       }
-      // Hazard on the ground underneath the spring arc
-      spikes.push({ x: startX + Math.round(190 * arcScale) + 30, y: GROUND_Y, w: 36, h: 30 });
-      chunkWidth = (platStart - startX) + 230;
-    } else if (patternRoll < 0.80) {
-      // Pattern 4: Speed Boost Pad + long coin streak + smashable robot!
-      boostPads.push({ x: startX + 40, y: GROUND_Y, w: 68, h: 12, used: false });
-      for (let i = 0; i < 8; i++) {
-        coinItems.push(makeCoin(startX + 135 + i * 42, GROUND_Y - 34));
+      chunkWidth = (platStart - startX) + 210;
+    } else if (patternRoll < 0.88) {
+      // Pattern 5: Speed Boost Pad + Sawblade + Smashable Robot!
+      boostPads.push({ x: startX + 35, y: GROUND_Y, w: 68, h: 12, used: false });
+      for (let i = 0; i < 6; i++) {
+        coinItems.push(makeCoin(startX + 125 + i * 42, GROUND_Y - 34));
       }
+      roadObstacles.push({ type: "saw", x: startX + 320, y: GROUND_Y, w: 40, h: 36, passed: false });
       enemies.push({
         type: "motobug",
-        x: startX + 495,
+        x: startX + 465,
         y: GROUND_Y,
         w: 44,
         h: 32,
@@ -1267,13 +1275,13 @@
         alive: true,
         anim: 0,
       });
-      chunkWidth = 580;
+      chunkWidth = 530;
     } else {
-      // Pattern 5: Flying Buzz-bot + double-tier platforms
+      // Pattern 6: Flying Buzz-bot + Fire Hurdle + Spikes!
       const flyY = GROUND_Y - 110 - Math.random() * 45;
       enemies.push({
         type: "buzzbot",
-        x: startX + 180,
+        x: startX + 185,
         y: flyY,
         baseY: flyY,
         w: 46,
@@ -1282,6 +1290,8 @@
         alive: true,
         anim: Math.random() * 6,
       });
+      roadObstacles.push({ type: "hurdle", x: startX + 100, y: GROUND_Y, w: 32, h: 54, passed: false });
+      roadObstacles.push({ type: "crate", x: startX + 305, y: GROUND_Y, w: 44, h: 48, passed: false });
       for (let i = 0; i < 5; i++) {
         coinItems.push(makeCoin(startX + 60 + i * 44, GROUND_Y - 34));
       }
@@ -1294,7 +1304,7 @@
           bob: 0,
         });
       }
-      chunkWidth = 430;
+      chunkWidth = 410;
     }
 
     // Spawn collectible Flying Glider pickup along the track so you can grab it to fly!
@@ -2201,7 +2211,7 @@
       // Spawn SKY OBSTACLES right in front of you while flying!
       skyObstacleTimer -= dt;
       if (skyObstacleTimer <= 0) {
-        skyObstacleTimer = 1.25 + Math.random() * 0.65;
+        skyObstacleTimer = 0.95 + Math.random() * 0.45;
         const types = ["mine", "sawdrone", "gate"];
         const kind = types[Math.floor(Math.random() * types.length)];
         // Aim obstacle near the player's sky flight band so you actively dodge up/down!
@@ -2430,7 +2440,7 @@
           sonic.grounded = false;
           sonic.vy = -140;
           if (sonic.y > 235) sonic.y = 210;
-          skyObstacleTimer = 1.1;
+          skyObstacleTimer = 0.45;
           spawnSkyCoins(sonic.x + 170);
           spawnSkyCoins(sonic.x + 540);
           AudioEngine.planeTransform();
@@ -2537,6 +2547,60 @@
         } else {
           handlePlayerHit("A robot badnik stopped Sonic with 0 coins!");
         }
+      }
+    }
+
+    // Update Front Road Obstacles (Eggman Barricade Crates, Fire Hurdles, Overhead Electric Beams, Spinning Saws!)
+    for (let i = roadObstacles.length - 1; i >= 0; i--) {
+      const ob = roadObstacles[i];
+      ob.x -= dx;
+
+      if (!ob.passed && ob.x + ob.w < sonic.x - 16) {
+        ob.passed = true;
+        score += 35;
+      }
+
+      const ox = ob.x;
+      const oy = ob.y - ob.h;
+
+      // Crates can be landed on from above like a block!
+      if (
+        ob.type === "crate" &&
+        sonic.form !== "glider" &&
+        sonic.vy >= 0 &&
+        prevY <= oy + 10 &&
+        sonic.y >= oy &&
+        sonic.x + 14 > ox &&
+        sonic.x - 14 < ox + ob.w
+      ) {
+        sonic.y = oy;
+        sonic.vy = 0;
+        sonic.grounded = true;
+        sonic.jumpsLeft = getMaxJumps();
+        continue;
+      }
+
+      if (rectsOverlap(sx + 4, sy + 4, hitW - 8, hitH - 6, ox + 3, oy + 3, ob.w - 6, ob.h - 6)) {
+        if (superActive || (ob.type === "crate" && sonic.form === "bike")) {
+          roadObstacles.splice(i, 1);
+          score += 90;
+          AudioEngine.enemyPop();
+          triggerShake(5, 0.15);
+          spawnParticles(ox + ob.w / 2, oy + ob.h / 2, "#facc15", 16, 1.1);
+          addPopup(ox + ob.w / 2, oy - 12, "OBSTACLE SMASHED! +90", "#fde047");
+          continue;
+        } else {
+          if (ob.type === "crate" || ob.type === "hurdle" || ob.type === "saw") {
+            roadObstacles.splice(i, 1);
+            spawnParticles(ox + ob.w / 2, oy + ob.h / 2, "#f97316", 16, 1.0);
+          }
+          handlePlayerHit("You crashed into a road obstacle!", false);
+          continue;
+        }
+      }
+
+      if (ob.x + ob.w < -90) {
+        roadObstacles.splice(i, 1);
       }
     }
 
@@ -3201,6 +3265,121 @@
         ctx.closePath();
         ctx.fill();
       }
+    }
+  }
+
+  function drawRoadObstacles() {
+    for (const ob of roadObstacles) {
+      ctx.save();
+      if (ob.type === "crate") {
+        // Bold Yellow & Black Striped Eggman Metal Barricade Crate!
+        const ox = ob.x;
+        const oy = ob.y - ob.h;
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(ox, oy, ob.w, ob.h);
+        // Diagonal black hazard stripes
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox, oy, ob.w, ob.h);
+        ctx.clip();
+        ctx.fillStyle = "#0f172a";
+        for (let s = -ob.h; s < ob.w + ob.h; s += 16) {
+          ctx.beginPath();
+          ctx.moveTo(ox + s, oy + ob.h);
+          ctx.lineTo(ox + s + 8, oy + ob.h);
+          ctx.lineTo(ox + s + 22, oy);
+          ctx.lineTo(ox + s + 14, oy);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        // Metallic border & rivets
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(ox, oy, ob.w, ob.h);
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(ox + ob.w / 2, oy + ob.h / 2, 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ob.type === "hurdle") {
+        // Flaming Fire Hurdle Barrier!
+        const ox = ob.x;
+        const oy = ob.y - ob.h;
+        // Metal base & poles
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(ox, ob.y - 10, ob.w, 10);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(ox + 2, oy + 14, 5, ob.h - 22);
+        ctx.fillRect(ox + ob.w - 7, oy + 14, 5, ob.h - 22);
+        // Roaring animated flames!
+        for (let f = 0; f < 3; f++) {
+          const fx = ox + 7 + f * 9;
+          const fh = 22 + Math.sin(worldTime * 22 + f * 2) * 7;
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.moveTo(fx - 6, oy + 26);
+          ctx.lineTo(fx, oy + 26 - fh);
+          ctx.lineTo(fx + 6, oy + 26);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(fx - 3, oy + 26);
+          ctx.lineTo(fx, oy + 26 - fh * 0.6);
+          ctx.lineTo(fx + 3, oy + 26);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (ob.type === "overhead") {
+        // Overhead Electric Barrier (Spin-Roll underneath!)
+        const ox = ob.x;
+        const oy = ob.y - ob.h;
+        // Support posts down the sides
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(ox + 2, oy, 5, ob.h + 36);
+        ctx.fillRect(ox + ob.w - 7, oy, 5, ob.h + 36);
+        // Glowing red-yellow caution beam overhead
+        ctx.fillStyle = "#b91c1c";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(ox, oy, ob.w, ob.h);
+        ctx.strokeRect(ox, oy, ob.w, ob.h);
+        ctx.font = "900 11px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText("ROLL ↓", ox + ob.w / 2, oy + ob.h / 2 + 1);
+      } else if (ob.type === "saw") {
+        // Spinning Metallic Ground Sawblade!
+        const cx = ob.x + ob.w / 2;
+        const cy = ob.y - 10;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ob.x - 10, ob.y - 45, ob.w + 20, 45);
+        ctx.clip();
+        ctx.translate(cx, cy);
+        ctx.rotate(-worldTime * 16);
+        ctx.fillStyle = "#e2e8f0";
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
+          ctx.lineTo(Math.cos(a + 0.25) * 24, Math.sin(a + 0.25) * 24);
+          ctx.lineTo(Math.cos(a + 0.5) * 14, Math.sin(a + 0.5) * 14);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
     }
   }
 
@@ -5287,6 +5466,7 @@
     drawPlatforms();
     drawBoostPads();
     drawSprings();
+    drawRoadObstacles();
     drawSpikes();
 
     for (const c of coinItems) {
